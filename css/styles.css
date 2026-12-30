@@ -349,7 +349,7 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
 #uploadPane{display:block}
 #uploadPane.hidden{display:none}
 #loadedMessage{margin-bottom:20px}
-#parseReview{margin-top:16px}
+#parseReview{margin-top:16px} 
 #parseSubjects .checkSymbols summary{color:#99324c}
 .flag{background:#fffbe4;border-color:#a47516}
 #progressContent .review-card{box-shadow:none}
