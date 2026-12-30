@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Plan</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/chart.js"></script>
+<script src="vendor/report.js"></script>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#272b6a"></head>
+<body>
+  <header class="hero">
+    <div class="wrap header-inner">
+      <div class="brand">
+        <img src="logo.png" alt="ABHYAST logo" class="logo" onerror="this.style.display='none'" />
+        <div>
+          <h1>My Plan</h1>
+          <p>Choose what to learn next.</p>
+        </div>
+      </div>
+
+      <button class="btn ghost hidden" id="install">Install app</button><nav class="tabs" aria-label="Main navigation">
+        <button class="tab active" data-tab="setup">Home</button>
+        <button class="tab" data-tab="tracker">Syllabus</button>
+        <button class="tab" data-tab="progress">My Mirror</button>
+        <button class="tab" data-tab="performance">Test scores</button>
+        <button class="tab" data-tab="review">Reflections</button>
+        <a
+          class="tab external-tab"
+          href="https://able.abhyast.in"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Calendar ↗
+        </a>
+        <button class="tab" data-tab="settings">Settings</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card section" id="setupCard">
+      <div id="emptyMessage">
+        <h2 class="title">Start with your syllabus</h2>
+        <p class="muted">Choose a PDF with selectable text. You can check and edit it before saving.</p>
+      </div>
+
+      <div id="loadedMessage" class="hidden muted"></div>
+
+      <button class="btn ghost hidden" id="replacePlan">Choose another syllabus</button><div class="onboard" id="uploadPane" style="margin-top:24px">
+        <div>
+          <div class="grid2">
+            <div class="field">
+              <label for="studentName">Nickname (optional)</label>
+              <input class="input" id="studentName" placeholder="What should we call you?" />
+            </div>
+
+            <div class="field">
+              <label for="pdfFile">Upload syllabus PDF</label>
+              <input class="input" type="file" id="pdfFile" accept="application/pdf,.pdf" />
+            </div>
+          </div>
+
+          <div class="actions" style="margin-top:18px">
+            <button class="btn primary" id="readPdfBtn">Check syllabus</button>
+          </div>
+
+          <p class="status" id="status">Your work stays in this browser. Back it up in Settings.</p>
+        </div>
+
+        
+      </div>
+    </section>
+
+    <section id="parseReview" class="card section hidden">
+      <h2 class="title">Choose your subjects</h2>
+      <p id="parseSummary" class="muted"></p>
+      <div id="parseSubjects" style="margin:18px 0"></div>
+      <div class="actions">
+        <button class="btn primary" id="confirmSaveParse">Save my syllabus</button>
+        <button class="btn ghost" id="cancelParse">Cancel</button>
+      </div>
+    </section>
+
+    <section id="setupView" class="view"></section>
+
+    <section id="trackerView" class="view hidden card section">
+      <div class="toolbar">
+        <div>
+          <h2 class="title">My syllabus</h2>
+          <p class="muted">Click a subject or chapter to expand. Mark a chapter to update all its topics.</p>
+        </div>
+        <div class="mini-stat" id="overallMini"></div>
+      </div>
+
+      <div class="toolbar">
+        <input class="input search" id="searchInput" placeholder="Search subject, chapter, topic..." />
+        <select class="input" id="filterSelect" style="max-width:180px">
+          <option value="all">All topics</option>
+
+
+        </select>
+        <div class="actions">
+          <button class="btn ghost small" id="expandAllBtn">Expand all</button>
+          <button class="btn ghost small" id="collapseAllBtn">Collapse all</button>
+        </div>
+      </div>
+
+      <div class="tree" id="treeRoot"></div>
+    </section>
+
+    <section id="progressView" class="view hidden card section">
+      <h2 class="title">Learning Mirror</h2>
+      <p class="muted">Simple charts for the full syllabus and each subject.</p>
+      <div id="progressContent" style="margin-top:18px"></div>
+    </section>
+
+    <section id="performanceView" class="view hidden card section">
+      <div class="toolbar">
+        <div>
+          <h2 class="title">Test scores</h2>
+          <p class="muted">Add examination marks by subject and view simple score charts.</p>
+        </div>
+        <button class="btn primary" id="addExamBtn">Add examination</button>
+      </div>
+      <div id="performanceContent" style="margin-top:18px"></div>
+    </section>
+
+    <section id="reviewView" class="view hidden card section">
+      <h2 class="title">Reflections</h2>
+      <p class="muted">Look back at what you tried and decide what to do next.</p>
+      <div id="reviewContent" style="margin-top:18px"></div>
+    </section>
+
+    <section id="settingsView" class="view hidden card section">
+      <h2 class="title">Settings</h2>
+      <p id="offline"></p><h3>Keep a copy of your work</h3><p>Your plan is saved in this browser. Back it up before changing devices or clearing browser data.</p><button class="btn primary" id="backup">Download backup</button> <label style="display:block;margin:16px 0">Restore backup<br> <input id="restore" type="file" accept=".json" style="max-width:100%"></label><p class="muted" id="settingsSummary"></p>
+
+      <div class="actions" style="margin-top:18px">
+        <button class="btn primary" id="exportPdfBtn">Export Progress PDF</button>
+      </div>
+
+      <div class="danger-zone" style="margin-top:22px">
+        <h3 style="margin-top:0">Reset</h3>
+        <p class="muted">Use reset only when you want a clean start.</p>
+        <div class="actions">
+          <button class="btn warn" id="resetProgressBtn">Reset progress only</button>
+          <button class="btn warn" id="resetPerformanceBtn">Reset performance only</button>
+          <button class="btn warn" id="resetAllBtn">Reset everything</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <div class="footer-container">
+      <div class="footer-links">
+        <a href="mailto:contact@abhyast.in"><span>📧 contact@abhyast.in</span></a>
+        <a href="https://wa.me/919910686080"><span>💬 WhatsApp Support</span></a>
+      </div>
+      <div>© 2026 Abhyast Private Limited. ABLE™ and TAKECARE™ Registered Frameworks.</div>
+    </div>
+  </footer>
+
+  <div id="editModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="modalTitle" style="margin:0">Edit</h2>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="modalType" />
+        <input type="hidden" id="modalId" />
+        <label>
+          <b>Name</b>
+          <input class="input" id="modalName" style="margin-top:8px" />
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn warn" id="modalDelete">Delete</button>
+        <button class="btn ghost" id="modalClose">Cancel</button>
+        <button class="btn primary" id="modalSave">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="examModal" class="modal-backdrop hidden">
+    <div class="modal gentle-modal">
+      <div class="modal-head gentle">
+        <h2 id="examModalTitle" style="margin:0">Add examination</h2>
+        <p class="muted" style="margin:6px 0 0">Enter marks for the subjects you attempted. Leave blank if not applicable.</p>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="examEditId" />
+        <div class="grid2">
+          <label>
+            <b>Exam name</b>
+            <input class="input" id="examName" placeholder="e.g. JEE Mock Test 1" style="margin-top:8px" />
+          </label>
+          <label>
+            <b>Date</b>
+            <input class="input" id="examDate" type="date" style="margin-top:8px" />
+          </label>
+        </div>
+        <label>What did I learn from this test? What will I try next?<textarea class="input" id="lesson" rows="2"></textarea></label><div id="examSubjectRows" class="exam-subjects"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" id="examCancel">Cancel</button>
+        <button class="btn primary" id="examSave">Save examination</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pdfTemplate" class="hidden">
+    <div class="pdf-report">
+      <div class="report-head">
+        <div style="display:flex;gap:14px;align-items:center">
+          <img src="logo.png" class="report-logo" alt="ABHYAST logo" />
+          <div> 
+            <h1 style="margin:0;color:#272b6a">My Plan</h1>
+            <p style="margin:2px 0;color:#ee4977;font-weight:bold">Progress Report</p>
+          </div>
+        </div>
+        <div style="text-align:right;font-size:12px">
+          <p>Student: <b id="reportName"></b></p>
+          <p>Generated: <b id="reportDate"></b></p>
+        </div>
+      </div>
+      <p><b id="reportTitle"></b></p>
+      <p id="reportOverall"></p>
+      <div id="reportRows"></div>
+      <div class="report-footer">© 2026 Abhyast Private Limited. ABLE™ and TAKECARE™ Registered Frameworks.</div>
+    </div>
+  </div>
+
+  <script src="js/parser.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
