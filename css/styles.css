@@ -390,3 +390,12 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
 .state-prepared{background:#10858b;border-color:#10858b}
 .state-preparing{background:#e8ab00;border-color:#e8ab00}
 @media(max-width:680px){.topic-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px}.topic-row .topic-name{grid-column:2/4}.topic-row .tag{grid-column:2}.topic-actions{grid-column:3;opacity:1}}
+.coverage{display:grid;gap:8px;margin:12px 0;padding:14px 16px;background:linear-gradient(110deg,#eaf8f7,#f5f7ff);border-radius:14px;color:#272b6a;text-align:left}
+.coverage strong{font-size:clamp(16px,3vw,21px);line-height:1.35}
+.coverage span{font-size:13px;font-weight:500;color:#45536b}
+.coverage progress{display:block;appearance:none;width:100%;height:10px;border:0;border-radius:10px;background:#dce4ed;overflow:hidden;accent-color:#137b76}
+.coverage progress::-webkit-progress-bar{background:#dce4ed}
+.coverage progress::-webkit-progress-value{background:#137b76;border-radius:10px}
+.coverage progress::-moz-progress-bar{background:#137b76;border-radius:10px}
+.chapterTag{color:#272b6a;font-weight:700;background:#f0f1fc;padding:5px 9px;border-radius:8px;font-size:13px}
+#overallMini{font-size:14px;line-height:1.6}

@@ -145,7 +145,7 @@ function renderSetupState(){
   document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.classList.toggle('hidden',!has&&!['setup','settings'].includes(b.dataset.tab)));
   $('emptyMessage').classList.toggle('hidden',has);
   $('loadedMessage').classList.toggle('hidden',!has);
-  if(has){ const c=countAll(); $('loadedMessage').innerHTML=`<b>${safe(plan.syllabus.title||'Loaded syllabus')}</b><br>${c.subjects} subjects • ${c.chapters} chapters • ${c.topics} topics`; }
+  if(has){ const c=countAll(); $('loadedMessage').innerHTML=`<b>${safe(plan.syllabus.title||'Loaded syllabus')}</b><br>${c.subjects} subjects • ${coverage().total} chapters • ${c.topics} topics`; }
 }
 function showTab(tab){
   if(!tab) return;
@@ -217,7 +217,7 @@ function subjectNode(subject,q,filter){
   if(!children.length) return null;
   const c=countAll(subject);
   const node=makeNode('subject', subject.name, `${c.done}/${c.topics} prepared`, children, `<button class="btn small ghost" data-edit-subject="${subject.id}">Edit</button><button class="btn small warn" data-delete-subject="${subject.id}">Delete</button>`, subject.id);
-  decorate(node,allTopics(subject));
+  decorate(node,allTopics(subject),null,subject);
   node.querySelector('[data-edit-subject]')?.addEventListener('click',e=>{e.stopPropagation(); openModal('subject', subject.id);});
   node.querySelector('[data-delete-subject]')?.addEventListener('click',e=>{e.stopPropagation(); deleteSubject(subject.id);});
   return node;
@@ -425,9 +425,9 @@ function exportProfile(){ download(plan, 'my-plan-profile.json'); }
 function download(obj,name){ const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url); }
 function exportPdfReport(){
   if(!hasSyllabus()) return alert('No syllabus loaded.');
-  const c=countAll(); $('reportName').textContent=plan.learnerName||'Learner'; $('reportDate').textContent=new Date().toLocaleString(); $('reportTitle').textContent=plan.syllabus.title||'My Plan'; $('reportOverall').textContent=`${summary(allTopics())}`;
+  const c=countAll(); $('reportName').textContent=plan.learnerName||'Learner'; $('reportDate').textContent=new Date().toLocaleString(); $('reportTitle').textContent=plan.syllabus.title||'My Plan'; $('reportOverall').textContent=`${coverage().label} · ${coverage().detail} | ${summary(allTopics())}`;
   const rows=$('reportRows'); rows.innerHTML='';
-  plan.syllabus.subjects.forEach(s=>{const r=countAll(s); const div=document.createElement('div'); div.className='report-row'; div.innerHTML=`<div><b>${safe(s.name)}</b><br><span>${summary(allTopics(s))}</span></div>`; rows.appendChild(div);});
+  plan.syllabus.subjects.forEach(s=>{const r=countAll(s); const div=document.createElement('div'); div.className='report-row'; div.innerHTML=`<div><b>${safe(s.name)}</b><br>${coverage(s).label} · ${coverage(s).detail}<br><span>${summary(allTopics(s))}</span></div>`; rows.appendChild(div);});
   const tpl=$('pdfTemplate'); tpl.classList.remove('hidden'); html2pdf().set({margin:10,filename:`My_Plan_${(plan.learnerName||'Progress').replace(/\W+/g,'_')}.pdf`,image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(tpl).save().then(()=>tpl.classList.add('hidden'));
 }
 function findSubject(id){return plan.syllabus.subjects.find(s=>s.id===id)}
@@ -504,20 +504,43 @@ function commitDraft(){
  const next={...draft,learnerName:$('studentName').value.trim(),syllabus:{...draft.syllabus,subjects},performance:{exams:[]}};
  localStorage.setItem(STORE,JSON.stringify(next));plan=next;scope="";cancelDraft();setStatus('Saved on this browser.');$('filterSelect').value='all';$('searchInput').value='';renderAll();showTab('tracker')
 }
+// A school PDF sometimes lists several numbered chapters under one heading.
+function chapterGroups(c){
+ const ts=c.topics||[];
+ if(/^chapters?(?: list)?[:.]?$/i.test(c.name.trim())&&ts.length&&ts.every(t=>/^chapter\s*[-.:–]?\s*\d/i.test(t.name.trim())))return ts.map(t=>[t]);
+ return [ts];
+}
+function stage(ts){
+ if(ts.length&&ts.every(t=>levels.slice(0,2).includes(level(t))))return 'Covered';
+ if(ts.some(t=>levels.slice(0,3).includes(level(t))))return 'In progress';
+ return 'Yet to start';
+}
+function coverage(s,c){
+ const chapters=c?[c]:(s?[s]:plan.syllabus.subjects).flatMap(x=>x.chapters);
+ const states=chapters.flatMap(chapterGroups).map(stage);
+ const total=states.length,done=states.filter(x=>x==='Covered').length,partial=states.filter(x=>x==='In progress').length;
+ return {total,done,partial,label:done+' of '+total+' '+(total===1?'chapter':'chapters')+' covered',detail:partial+' in progress · '+(total-done-partial)+' yet to start'};
+}
+function chapterBar(s){
+ const a=coverage(s);
+ return '<span class="coverage"><strong>'+a.label+'</strong><progress aria-label="Chapters covered" value="'+a.done+'" max="'+(a.total||1)+'"></progress><span>'+a.detail+'</span></span>'
+}
+
 function renderProgressBarsMini(){
- const ts=allTopics();$('overallMini').textContent=(ts.length-totals(ts)[4])+' of '+ts.length+' topics assessed';
+ const ts=allTopics();$('overallMini').innerHTML='<strong>'+coverage().label+'</strong><br>'+(ts.length-totals(ts)[4])+' of '+ts.length+' topics assessed';
 }
 let scope='';
 function chips(ts){
  const counts=totals(ts);
  return counts.map((n,i)=>n?'<span class="tag t'+i+'">'+n+' '+levels[i]+'</span>':'').join('');
 }
-function decorate(node,ts,ch){
+function decorate(node,ts,ch,subject){
  const meta=node.querySelector('.node-meta');
  meta.className='counts';
  function refresh(){
    const seen=ch&&plan.progress.visits?.[ch.id];
-   meta.innerHTML=(seen?'<span class="seen">✓ Visited</span>':'')+chips(ts);
+   const tag=ch&&chapterGroups(ch).length===1?stage(ts):coverage(subject,ch).label;
+   meta.innerHTML='<span class="chapterTag">'+tag+'</span>'+(seen?'<span class="seen">✓ Visited</span>':'')+chips(ts);
  }
  refresh();
  if(ch)node.querySelector('.node-head').addEventListener('click',()=>{
@@ -563,9 +586,9 @@ function renderProgress(){
      return '<button class="metric t'+i+'" data-s="'+k+'" data-level="'+i+'" '+(n?'':'disabled')+'><span>'+levels[i]+'</span><strong>'+n+' / '+items.length+'</strong><span>'+label+'%</span><span class="track"><i style="width:'+percent+'%"></i></span></button>'
    }).join('')+'</div>';
  }
- box.innerHTML='<h3>'+safe(plan.syllabus.title)+'</h3><p>You’ve assessed <b>'+(ts.length-totals(ts)[4])+' of '+ts.length+'</b> topics. Select a row to see those topics.</p>'+chart(ts,-1)+'<h3>By subject</h3>'+ss.map((s,k)=>{
+ box.innerHTML='<h3>'+safe(plan.syllabus.title)+'</h3>'+chapterBar()+'<p class="muted">A chapter counts as covered when every topic is Prepared or Well Prepared.</p><h3>Topic ratings</h3><p>You’ve assessed <b>'+(ts.length-totals(ts)[4])+' of '+ts.length+'</b> topics. Select a row to see those topics.</p>'+chart(ts,-1)+'<h3>By subject</h3>'+ss.map((s,k)=>{
    const items=allTopics(s);
-   return '<details class="fold"><summary>'+safe(s.name)+' <small>'+(items.length-totals(items)[4])+' of '+items.length+' assessed</small><span class="counts">'+chips(items)+'</span></summary>'+chart(items,k)+'</details>'
+   return '<details class="fold"><summary>'+safe(s.name)+' <small>'+(items.length-totals(items)[4])+' of '+items.length+' topics assessed</small>'+chapterBar(s)+'<span class="counts">'+chips(items)+'</span></summary>'+chart(items,k)+'</details>'
  }).join('')+'<button class="btn primary" id="browse">Browse all topics</button>';
  function browse(k,i){
    scope=ss[k]?.id||'';$('searchInput').value='';$('filterSelect').value=levels[i]||'all';showTab('tracker')
