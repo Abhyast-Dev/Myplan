@@ -363,3 +363,30 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
 .section{padding:18px}.wrap{padding-inline:12px}
 .title{font-size:23px}.input{font-size:16px}
 }
+.t0{--tone:#168351;--wash:#e6f7ed}
+.t1{--tone:#10858b;--wash:#e1f7fa}
+.t2{--tone:#e8ab00;--wash:#fff6cc}
+.t3{--tone:#d43c6b;--wash:#ffedf3}
+.t4{--tone:#8490a5;--wash:#eef1f6}
+.state-not{background:#d43c6b;border-color:#d43c6b}
+.counts{display:flex;gap:6px;flex-wrap:wrap;flex:1 0 100%;order:5;min-width:0;margin-top:5px}
+.tag,.seen{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;color:#252950;border-radius:9px;padding:5px 8px;background:var(--wash);width:fit-content}
+.tag:before{content:'';width:9px;height:9px;border-radius:50%;background:var(--tone)}
+.seen{color:#545e77;background:white}
+.fold,.dist{margin:12px 0;border:1px solid #dde4ee;border-radius:16px;background:white}
+.fold summary{padding:16px;cursor:pointer;font-weight:700;overflow-wrap:anywhere}
+.fold small{color:#545e77;font-weight:500;margin-left:6px}
+.fold .fold,.fold .dist{margin:8px 12px 14px}
+.reflect{display:grid;width:100%;text-align:left;gap:7px;padding:14px;background:white;cursor:pointer;color:#272b6a;overflow-wrap:anywhere;border:0;border-top:1px solid #e3e6ef;border-radius:12px}
+.reflect span:last-child{white-space:pre-wrap}
+.metric{display:grid;width:100%;align-items:center;grid-template-columns:150px 1fr 100px 65px;gap:10px;text-align:right;background:none;border:0;padding:14px;color:#272b6a;font-variant-numeric:tabular-nums;border-radius:12px}
+.metric span:first-child{text-align:left;font-weight:600}
+.metric:enabled:hover,.reflect:hover{background:var(--wash,#f3fafb);cursor:pointer}
+.track{grid-area:1/2;height:13px;background:#f1f3f8;border-radius:10px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--tone);border-radius:10px}
+@media(max-width:680px){.metric{grid-template-columns:1fr auto 46px;gap:7px;font-size:13px;padding:12px 9px}.track{grid-area:2/1/3/-1;height:9px}.fold summary{padding:12px}.fold .dist,.fold .fold{margin:5px}.node-head{padding:10px}.node-title{min-width:48%}}
+.state-label.tag{display:inline-flex;min-width:0}
+.state-well{background:#168351;border-color:#168351}
+.state-prepared{background:#10858b;border-color:#10858b}
+.state-preparing{background:#e8ab00;border-color:#e8ab00}
+@media(max-width:680px){.topic-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px}.topic-row .topic-name{grid-column:2/4}.topic-row .tag{grid-column:2}.topic-actions{grid-column:3;opacity:1}}

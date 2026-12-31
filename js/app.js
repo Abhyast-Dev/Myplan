@@ -198,11 +198,17 @@ function renderTracker(){
   if(!hasSyllabus()){ root.innerHTML='<div class="empty">Upload a PDF to see the hierarchy.</div>'; return; }
   const q=($('searchInput').value||'').toLowerCase().trim(), filter=$('filterSelect').value;
   root.innerHTML='';
+  const selected=plan.syllabus.subjects.find(s=>s.id===scope);
+  if(selected){
+    const clear=document.createElement('button');clear.className='btn soft small';clear.textContent=selected.name+' · Show all subjects ×';
+    clear.onclick=()=>{scope='';renderTracker()};root.append(clear)
+  }
   plan.syllabus.subjects.forEach(subject=>{
+    if(selected&&selected!==subject)return;
     const subjectEl=subjectNode(subject,q,filter);
     if(subjectEl) root.appendChild(subjectEl);
   });
-  if(!root.children.length) root.innerHTML='<div class="empty">No matching item found.</div>';
+  if(!root.querySelector('.node')) root.insertAdjacentHTML('beforeend','<div class="empty">No matching item found.</div>');
   if(q||filter!=='all')root.querySelectorAll('.node').forEach(n=>n.classList.add('open'));
   renderSetupState(); renderProgressBarsMini();
 }
@@ -211,6 +217,7 @@ function subjectNode(subject,q,filter){
   if(!children.length) return null;
   const c=countAll(subject);
   const node=makeNode('subject', subject.name, `${c.done}/${c.topics} prepared`, children, `<button class="btn small ghost" data-edit-subject="${subject.id}">Edit</button><button class="btn small warn" data-delete-subject="${subject.id}">Delete</button>`, subject.id);
+  decorate(node,allTopics(subject));
   node.querySelector('[data-edit-subject]')?.addEventListener('click',e=>{e.stopPropagation(); openModal('subject', subject.id);});
   node.querySelector('[data-delete-subject]')?.addEventListener('click',e=>{e.stopPropagation(); deleteSubject(subject.id);});
   return node;
@@ -222,6 +229,7 @@ function chapterNode(subject,ch,q,filter){
   const done=(ch.topics||[]).filter(t=>isDone(t.id)).length, total=(ch.topics||[]).length;
   const actions=`<button class="btn small soft" data-state-ch="${ch.id}">Set chapter status</button><button class="btn small ghost" data-reset-ch="${ch.id}">Reset</button><button class="btn small ghost" data-edit-ch="${ch.id}">Edit</button>`;
   const node=makeNode('chapter', ch.name, `${done}/${total} prepared`, topicEls, actions, ch.id);
+  decorate(node,ch.topics,ch);
   node.querySelector('[data-state-ch]').addEventListener('click',e=>{e.stopPropagation(); openStatusModal('chapter', ch.id);});
   node.querySelector('[data-reset-ch]').addEventListener('click',e=>{e.stopPropagation(); resetChapter(ch.id);});
   node.querySelector('[data-edit-ch]').addEventListener('click',e=>{e.stopPropagation(); openModal('chapter', ch.id);});
@@ -245,7 +253,7 @@ function makeNode(type,title,meta,children,actions='',id=''){
 function topicRow(t){
   const r=topicRecord(t.id), label=level(t);
   const row=document.createElement('div'); row.className='topic-row';
-  row.innerHTML=`<button class="status-dot ${stateClass(label)}" title="${safe(label)}"></button><span class="topic-name">${safe(t.name)}</span><span class="state-label">${safe(label)}</span><span class="topic-actions"><button class="btn small ghost" data-edit-topic>Edit</button></span>`;
+  row.innerHTML=`<button class="status-dot ${stateClass(label)}" title="${safe(label)}"></button><span class="topic-name">${safe(t.name)}</span><span class="state-label tag t${levels.indexOf(label)}">${safe(label)}</span><span class="topic-actions"><button class="btn small ghost" data-edit-topic>Edit</button></span>`;
   row.addEventListener('click',()=>openStatusModal('topic',t.id));
 
   row.querySelector('[data-edit-topic]').addEventListener('click',e=>{e.stopPropagation(); openModal('topic',t.id);});
@@ -330,11 +338,6 @@ function deleteExam(id){ const ex=exams().find(x=>x.id===id); if(!ex)return; if(
 function resetPerformance(){ if(!confirm('Reset all examination records? Syllabus and topic progress will remain.'))return; plan.performance={exams:[]}; save(); renderPerformance(); setStatus('Performance history reset.'); }
 function exportPerformance(){ download({learnerName:plan.learnerName||'', syllabusTitle:plan.syllabus?.title||'', exams:exams()}, 'my-plan-performance.json'); }
 
-function renderReview(){
-  const box=$('reviewContent'); if(!hasSyllabus()){box.innerHTML='<div class="empty">No syllabus loaded.</div>';return;}
-  const doneTopics=[]; plan.syllabus.subjects.forEach(s=>s.chapters.forEach(c=>c.topics.forEach(t=>{const p=plan.progress.topics[t.id]; if(p?.state||p?.done||p?.note) doneTopics.push({subject:s.name,chapter:c.name,topic:t.name,state:level(t),note:p.note||'',updatedAt:p.updatedAt});})));
-  box.innerHTML=doneTopics.length?doneTopics.sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||'')).map(x=>`<div class="review-card"><b>${safe(x.topic)}</b><div class="muted">${safe(x.subject)} • ${safe(x.chapter)}</div><div class="pill">${safe(x.state)}</div>${x.note?`<p>${safe(x.note)}</p>`:''}</div>`).join(''):'<div class="empty">No topic status has been set yet.</div>'; 
-}
 function renderSettings(){
   $('settingsSummary').innerHTML=hasSyllabus()?`${safe(plan.syllabus.title)} • ${countAll().topics} topics`:'No syllabus loaded';
 }
@@ -432,7 +435,7 @@ function findChapter(id){let out=null; plan.syllabus.subjects.some(s=>(out=s.cha
 function findTopic(id){let out=null; plan.syllabus.subjects.some(s=>s.chapters.some(c=>(out=c.topics.find(t=>t.id===id)))); return out;}
 let draft=null;
 const levels=['Well Prepared','Prepared','Preparing','Yet to Prepare','Not Assessed'];
-const colors=['#158261','#336bc3','#e4a125','#d94969','#cbd1df'];
+
 function level(t){
  const r=topicRecord(t.id);
  return r.state==='Not Prepared'?levels[3]:r.state||(r.done?levels[0]:levels[4]);
@@ -499,19 +502,75 @@ function commitDraft(){
  if(!subjects.length||new Set(subjects.map(s=>s.name)).size!==subjects.length||subjects.some(s=>!s.name||!s.chapters.length||s.chapters.some(c=>!c.name)))return alert('Choose at least one subject. Give each subject a unique name and include a chapter with topics.');
  if(hasSyllabus()&&!confirm('Replace the current plan, notes and marks? Cancel to download a backup in Settings first.'))return;
  const next={...draft,learnerName:$('studentName').value.trim(),syllabus:{...draft.syllabus,subjects},performance:{exams:[]}};
- localStorage.setItem(STORE,JSON.stringify(next));plan=next;cancelDraft();setStatus('Saved on this browser.');$('filterSelect').value='all';$('searchInput').value='';renderAll();showTab('tracker')
+ localStorage.setItem(STORE,JSON.stringify(next));plan=next;scope="";cancelDraft();setStatus('Saved on this browser.');$('filterSelect').value='all';$('searchInput').value='';renderAll();showTab('tracker')
 }
 function renderProgressBarsMini(){
  const ts=allTopics();$('overallMini').textContent=(ts.length-totals(ts)[4])+' of '+ts.length+' topics assessed';
 }
+let scope='';
+function chips(ts){
+ const counts=totals(ts);
+ return counts.map((n,i)=>n?'<span class="tag t'+i+'">'+n+' '+levels[i]+'</span>':'').join('');
+}
+function decorate(node,ts,ch){
+ const meta=node.querySelector('.node-meta');
+ meta.className='counts';
+ function refresh(){
+   const seen=ch&&plan.progress.visits?.[ch.id];
+   meta.innerHTML=(seen?'<span class="seen">✓ Visited</span>':'')+chips(ts);
+ }
+ refresh();
+ if(ch)node.querySelector('.node-head').addEventListener('click',()=>{
+   if(!plan.progress.visits?.[ch.id]){
+     (plan.progress.visits??={})[ch.id]=true;save();refresh();
+   }
+ });
+}
+function renderReview(){
+ const box=$('reviewContent');
+ const opened=new Set([...box.querySelectorAll('details[open]')].map(x=>x.dataset.key));
+ box.replaceChildren();
+ if(!hasSyllabus()){box.textContent='Choose a syllabus first.';return}
+ function group(key,name,n){
+   const d=document.createElement('details');d.className='fold';d.dataset.key=key;d.open=opened.has(key);
+   d.innerHTML='<summary>'+safe(name)+' <small>'+n+' '+(n===1?'topic':'topics')+'</small></summary>';return d
+ }
+ for(const s of plan.syllabus.subjects){
+   const entries=s.chapters.map(c=>[c,c.topics.filter(t=>level(t)!==levels[4]||topicRecord(t.id).note)]).filter(x=>x[1].length);
+   if(!entries.length)continue;
+   const outer=group(s.id,s.name,entries.reduce((a,x)=>a+x[1].length,0));
+   for(const [c,ts] of entries){
+     const inner=group(c.id,c.name,ts.length);
+     for(const t of ts){
+       const b=document.createElement('button');b.className='reflect';
+       b.innerHTML='<strong>'+safe(t.name)+'</strong><span class="tag t'+levels.indexOf(level(t))+'">'+safe(level(t))+'</span><span>'+safe(topicRecord(t.id).note||'Add a reflection')+'</span>';
+       b.onclick=()=>openStatusModal('topic',t.id);inner.append(b)
+     }
+     outer.append(inner)
+   }
+   box.append(outer)
+ }
+ if(!box.children.length)box.textContent='Rate a topic or add a note in My syllabus to see it here.';
+}
 function renderProgress(){
  const box=$('progressContent');
  if(!hasSyllabus()){box.innerHTML='<button class="btn primary">Choose a syllabus</button>';box.firstChild.onclick=()=>showTab('setup');return}
- const ts=allTopics();
- function bar(arr){return '<div class="strip">'+totals(arr).map((n,i)=>'<span style="flex:'+n+';background:'+colors[i]+'"></span>').join('')+'</div>'}
- box.innerHTML='<h3>'+safe(plan.syllabus.title)+'</h3><p>You have checked '+(ts.length-totals(ts)[4])+' of '+ts.length+' topics. Choose a group to decide what to work on.</p>'+bar(ts)+'<div class="mirror">'+totals(ts).map((n,i)=>'<button data-group="'+i+'" '+(!n?'disabled':'')+' style="border-top:5px solid '+colors[i]+'"><strong>'+n+'</strong>'+levels[i]+' · '+pct(n,ts.length)+'%</button>').join('')+'</div><p class="muted">These are your own ratings. Each topic counts once.</p><h3>By subject</h3>'+plan.syllabus.subjects.map(s=>'<div class="review-card"><b>'+safe(s.name)+'</b>'+bar(allTopics(s))+'<small>'+summary(allTopics(s))+'</small></div>').join('')+'<button class="btn primary" id="browse">Browse all topics</button>';
- function browse(l){$('searchInput').value='';$('filterSelect').value=l;showTab('tracker')}
- box.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>browse(levels[b.dataset.group]));$('browse').onclick=()=>browse('all')
+ const ss=plan.syllabus.subjects,ts=allTopics();
+ function chart(items,k){
+   return '<div class="dist">'+totals(items).map((n,i)=>{
+     const percent=items.length?100*n/items.length:0;
+     const label=percent>0&&percent<1?'&lt;1':percent>99&&percent<100?'&gt;99':Math.round(percent);
+     return '<button class="metric t'+i+'" data-s="'+k+'" data-level="'+i+'" '+(n?'':'disabled')+'><span>'+levels[i]+'</span><strong>'+n+' / '+items.length+'</strong><span>'+label+'%</span><span class="track"><i style="width:'+percent+'%"></i></span></button>'
+   }).join('')+'</div>';
+ }
+ box.innerHTML='<h3>'+safe(plan.syllabus.title)+'</h3><p>You’ve assessed <b>'+(ts.length-totals(ts)[4])+' of '+ts.length+'</b> topics. Select a row to see those topics.</p>'+chart(ts,-1)+'<h3>By subject</h3>'+ss.map((s,k)=>{
+   const items=allTopics(s);
+   return '<details class="fold"><summary>'+safe(s.name)+' <small>'+(items.length-totals(items)[4])+' of '+items.length+' assessed</small><span class="counts">'+chips(items)+'</span></summary>'+chart(items,k)+'</details>'
+ }).join('')+'<button class="btn primary" id="browse">Browse all topics</button>';
+ function browse(k,i){
+   scope=ss[k]?.id||'';$('searchInput').value='';$('filterSelect').value=levels[i]||'all';showTab('tracker')
+ }
+ box.querySelectorAll('.metric').forEach(b=>b.onclick=()=>browse(b.dataset.s,b.dataset.level));$('browse').onclick=()=>browse(-1,-1)
 }
 window.MyPlanApp={getPlan:()=>plan, openExamModal};
 })();
