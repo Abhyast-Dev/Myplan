@@ -214,7 +214,8 @@ function renderTracker(){
 }
 function subjectNode(subject,q,filter){
   const children=[]; (subject.chapters||[]).forEach(ch=>{const n=chapterNode(subject,ch,q,filter); if(n) children.push(n);});
-  if(!children.length) return null;
+  if(!children.length&&(q||filter!=='all'))return null;
+  children.unshift(addButton('Add chapter or section',()=>addContent(subject)));
   const c=countAll(subject);
   const node=makeNode('subject', subject.name, `${c.done}/${c.topics} prepared`, children, `<button class="btn small ghost" data-edit-subject="${subject.id}">Edit</button><button class="btn small warn" data-delete-subject="${subject.id}">Delete</button>`, subject.id);
   decorate(node,allTopics(subject),null,subject);
@@ -228,6 +229,7 @@ function chapterNode(subject,ch,q,filter){
   if((q && !hasMatch && !topicEls.length) || (!topicEls.length && filter!=='all')) return null;
   const done=(ch.topics||[]).filter(t=>isDone(t.id)).length, total=(ch.topics||[]).length;
   const actions=`<button class="btn small soft" data-state-ch="${ch.id}">Set chapter status</button><button class="btn small ghost" data-reset-ch="${ch.id}">Reset</button><button class="btn small ghost" data-edit-ch="${ch.id}">Edit</button>`;
+  topicEls.unshift(addButton('Add topics',()=>addContent(subject,ch)));
   const node=makeNode('chapter', ch.name, `${done}/${total} prepared`, topicEls, actions, ch.id);
   decorate(node,ch.topics,ch);
   node.querySelector('[data-state-ch]').addEventListener('click',e=>{e.stopPropagation(); openStatusModal('chapter', ch.id);});
@@ -443,7 +445,62 @@ function level(t){
 function allTopics(s){return (s?[s]:plan.syllabus.subjects).flatMap(x=>x.chapters.flatMap(c=>c.topics))}
 function totals(ts){return levels.map(l=>ts.filter(t=>level(t)===l).length)}
 function summary(ts){return totals(ts).map((n,i)=>levels[i]+' '+n).join(' · ')}
+function addButton(label,action){
+ const b=document.createElement('button');
+ b.type='button';b.className='btn small soft insertItem';b.textContent='+ '+label;
+ b.onclick=action;return b;
+}
+function addContent(subject,chapter){
+ const dialog=document.createElement('dialog');
+ dialog.className='addContent';dialog.setAttribute('aria-labelledby','newHeading');
+ dialog.innerHTML=`<form><h2 id="newHeading">Add ${!subject?'subject':!chapter?'chapter or section':'topics'}</h2>
+ <p class="muted">${[subject,chapter].filter(Boolean).map(x=>safe(x.name)).join(' › ')}</p>
+ ${subject?'':'<label>Subject name<input class="input" name="subject" required placeholder="e.g. Science"></label>'}
+ ${chapter?'':'<label>Chapter or section name<input class="input" name="chapter" required placeholder="e.g. Electricity"></label>'}
+ <label>Topics · one per line<textarea class="input" name="topics" rows="4" placeholder="Type or paste topics here" ${chapter?'required':''}></textarea></label>
+ <small>${chapter?'New topics start as Not Assessed.':'You can leave topics blank and add them later.'}</small>
+ <p role="alert"></p><div class="actions"><button type="button" class="btn ghost">Cancel</button><button class="btn primary" type="submit">Add to syllabus</button></div></form>`;
+ const form=dialog.querySelector('form'),fields=form.elements;
+ dialog.querySelector('.ghost').onclick=()=>dialog.close();
+ dialog.onclose=()=>dialog.remove();
+ form.onsubmit=e=>{
+   e.preventDefault();
+   const warn=msg=>dialog.querySelector('[role=alert]').textContent=msg;
+   const key=v=>v.trim().replace(/\s+/g,' ').toLowerCase();
+   const duplicate=(list,value)=>list.some(x=>key(x.name)===key(value));
+   const entry=name=>({name:name.trim(),id:crypto.randomUUID()});
+   const s=subject||{...entry(fields.subject.value),chapters:[]};
+   const c=chapter||{...entry(fields.chapter.value),topics:[]};
+   if(!s.name||!c.name)return warn('Please enter a name.');
+   if(!subject&&duplicate(plan.syllabus.subjects,s.name))return warn('That subject already exists. Open it to add a chapter.');
+   if(!chapter&&duplicate(s.chapters,c.name))return warn('That section already exists. Open it to add topics.');
+   const topics=fields.topics.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(entry);
+   if(chapter&&!topics.length)return warn('Enter at least one topic.');
+   const seen=new Set(c.topics.map(t=>key(t.name)));
+   for(const t of topics){
+     if(seen.has(key(t.name)))return warn('Repeated topic — '+t.name);
+     seen.add(key(t.name));
+   }
+   if(!subject)plan.syllabus.subjects.push(s);
+   if(!chapter)s.chapters.push(c);
+   const oldLength=c.topics.length;
+   c.topics.push(...topics);
+   try{save()}catch{
+     c.topics.length=oldLength;if(!chapter)s.chapters.pop();if(!subject)plan.syllabus.subjects.pop();
+     return warn('Could not save. Check available browser storage.');
+   }
+   openNodes.add(s.id);openNodes.add(c.id);
+   scope='';$('filterSelect').value='all';$('searchInput').value='';
+   dialog.close();renderAll();
+   const node=$('treeRoot').querySelector('[data-node-id="'+c.id+'"]');
+   const target=node?.querySelectorAll('.topic-row')[oldLength]||node;
+   if(target){target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'center'})}
+ };
+ document.body.append(dialog);dialog.showModal();
+}
+
 function wire(){
+ $('expandAllBtn').before(addButton('Add subject',()=>addContent()));
  $('replacePlan').onclick=()=>$('uploadPane').classList.toggle('hidden');
  if(location.protocol==='file:')$('offline').textContent='Install My Plan from the hosted website.';
  else if('serviceWorker' in navigator){

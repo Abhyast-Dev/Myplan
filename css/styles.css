@@ -399,3 +399,12 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
 .coverage progress::-moz-progress-bar{background:#137b76;border-radius:10px}
 .chapterTag{color:#272b6a;font-weight:700;background:#f0f1fc;padding:5px 9px;border-radius:8px;font-size:13px}
 #overallMini{font-size:14px;line-height:1.6}
+.node-children>.insertItem{margin:12px 0 4px}
+.addContent{border:none;border-radius:20px;padding:clamp(16px,4vw,28px);width:min(460px,94vw);max-height:90dvh;color:#272b6a;overflow-wrap:anywhere}
+.addContent::backdrop{background:#17194180}
+.addContent h2{font-size:22px;margin:0}
+.addContent label{display:block;font-size:14px;font-weight:650;margin-top:15px}
+.addContent .input{display:block;margin:6px 0;width:100%;font-size:16px;font-weight:400}
+.addContent small{color:#545e77}
+.addContent [role=alert]{color:#a32045;font-size:14px}
+.addContent .actions{justify-content:flex-end}
