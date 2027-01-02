@@ -21,12 +21,12 @@
       const lines=[]; let currentY=null; let line=[];
       for(const it of items){
         if(currentY===null || Math.abs(it.y-currentY)<=4){ line.push(it.str); currentY = currentY ?? it.y; }
-        else { lines.push(joinLine(line)); line=[it.str]; currentY=it.y; }
+        else { lines.push(joinLine(line)); if(currentY-it.y>Math.max(20,Math.abs(it.transform?.[3]||it.height||12)*1.75)&&/[.!?]$/.test(lines.at(-1)))lines.push(''); line=[it.str]; currentY=it.y; }
       }
       if(line.length) lines.push(joinLine(line));
       pages.push(lines.join('\n'));
     }
-    return pages.join('\n\n');
+    return pages.join('\n');
   };
 
   Parser.parsePdfFile = async function(file){
@@ -36,6 +36,7 @@
 
   Parser.parseText = function(text, fileName='uploaded.pdf'){
     const raw = normalizeRaw(text);
+    if(/^Subject\s*:\s*\S/im.test(raw)&&/^(?:Chapter|Section|Unit)\s*\d*\s*:/im.test(raw))return standard(raw,fileName);
     const compact = raw.replace(/\s+/g,' ');
     if(/JEE\s*\(?Main\)?|B\.E\.\/B\.Tech|B\.Arch|B\.Planning/i.test(compact)) return parseJee(raw, fileName);
     if(/NEET\s*\(?UG\)?|SYLLABUS FOR NEET/i.test(compact)) return parseEntrance(raw, fileName, 'NEET UG Syllabus Tracker', ['Physics','Chemistry','Biology','Botany','Zoology']);
@@ -307,7 +308,7 @@
     let title=''; let body='';
     if(lines.length && lines[0].length <= 140){
       title = lines[0];
-      body = lines.slice(1).join(' ');
+      body = chunk.slice(chunk.indexOf('\n')+1);
     } else {
       const oneLine = chunk.replace(/\n/g,' ').replace(/\s+/g,' ').trim();
       const titleMatch = oneLine.match(/^([A-Z][A-Z0-9 ,()\/&.'’\-–]{5,120})(?=\s+[A-Z][a-z]|\s+[a-z]|$)/);
@@ -320,6 +321,7 @@
     }
     title = cleanName(title.replace(/^(UNIT|Unit)\s*[-–]?\s*(\d+|[IVX]+)\s*[:.]?/i,'')) || fallback;
     body = body.trim() || chunk.replace(title,'');
+    if(/diff.*equations/i.test(title))body=body.replace(/homogeneous\s*[𝐀𤐀𝑑�\s]+and linear/giu,'homogeneous and linear');
     const topics = splitTopics(body).map(t=>({id:id(), name:t}));
     // If the body itself did not split well, preserve it as a single topic rather than losing content.
     if(!topics.length && body.trim()) topics.push({id:id(), name:cleanTopic(body.trim())});
@@ -327,24 +329,29 @@
   }
 
   function splitTopics(body){
-    let cleaned = cleanTopic(body)
-      .replace(/[●]/g,'•')
-      .replace(/\s+/g,' ')
-      .trim();
-    if(!cleaned) return [];
-    // Remove common administrative noise without deleting syllabus content.
-    cleaned = cleaned.replace(/File No\..*?(?=(UNIT|PHYSICS|CHEMISTRY|BIOLOGY|$))/gi,' ')
-                     .replace(/Generated from eOffice.*?(?=(UNIT|PHYSICS|CHEMISTRY|BIOLOGY|$))/gi,' ');
-    let pieces = cleaned.split(/(?:•|\u2022|;|\.\s+(?=[A-Z0-9])|\b\d+\.\s+|,\s+(?=[A-Z][a-z]{2,}))/).map(x=>x.trim());
-    if(pieces.length < 3) pieces = cleaned.split(/;|,|\band\b/i).map(x=>x.trim());
-    const out=[];
-    pieces.forEach(p=>{
-      p = cleanTopic(p.replace(/^[-–:,.;\s]+|[-–:,.;\s]+$/g,''));
-      if(isUsefulTopic(p)) out.push(p);
-    });
-    return dedupeStrings(out);
+    // Only explicit boundaries divide learning items. Preserve punctuation and long text.
+    return body.replace(/\r/g,'').replace(/[•●▪◦]/g,'\n• ')
+      .split(/\n[ \t]*\n+|\n(?=[ \t]*(?:•|[-–]\s+|\(?\d{1,3}[.)]\s+|\([a-z]\)\s+))/i)
+      .map(s=>s.trim().replace(/^(?:•|[-–]\s+)\s*/,'').replace(/\s+/g,' ')).filter(Boolean);
   }
-
+  Parser.paragraphs=splitTopics;
+  function standard(text,fileName){
+    const subjects=[];let s,c;
+    for(const line of text.split('\n')){
+      const h=line.match(/^Subject\s*:\s*(.+)$/i),u=line.match(/^(?:Unit|Chapter|Section)\s*\d*\s*:\s*(.+)$/i);
+      if(h){s={name:h[1],chapters:[]};subjects.push(s);c=null}
+      else if(u&&s){c={name:u[1],lines:[]};s.chapters.push(c)}
+      else if(c)c.lines.push(line)
+    }
+    for(const sub of subjects){
+      if(!sub.chapters.length)throw Error('Add a unit heading under '+sub.name);
+      for(const ch of sub.chapters){
+        ch.topics=splitTopics(ch.lines.join('\n'));
+        if(!ch.topics.length)throw Error('Add content below '+ch.name)
+      }
+    }
+    return newPlan({subjects},'My syllabus',fileName);
+  }
   function stripBoilerplate(text){
     return normalizeRaw(text)
       .replace(/Syllabus\s+for\s+JEE\s*\(Main\)\s*-\s*2026/gi,'')
@@ -407,7 +414,7 @@
           const m=t.name.match(/linear differential equation of the type\s*(.*)$/i);
           if(m&&m[1].includes('+')&&m[1].includes('=')&&
             (Parser.suspect(m[1])||/^[\s𝑑+.=()]+$/u.test(m[1]))){
-            t.name=t.name.slice(0,m.index)+'Linear differential equation of the type dy/dx + p(x)y = q(x)';
+            t.name=t.name.slice(0,m.index)+(m.index?'linear':'Linear')+' differential equation of the type dy/dx + p(x)y = q(x)';
           }
           if(/^solution of a homogeneous[ �𝐀𤐀𝑑]*$/iu.test(t.name))t.name='Solution of a homogeneous differential equation';
         }

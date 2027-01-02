@@ -408,3 +408,17 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
 .addContent small{color:#545e77}
 .addContent [role=alert]{color:#a32045;font-size:14px}
 .addContent .actions{justify-content:flex-end}
+.entryModes{display:flex;background:#eef5f7;border-radius:14px;padding:5px;margin:18px 0}
+.entryModes button{flex:1;background:none;border:none;color:#272b6a;border-radius:10px;font-weight:650;padding:12px 5px;cursor:pointer}
+.entryModes [aria-pressed=true]{background:#272b6a;color:white}
+#uploadPane .input{display:block;margin:6px 0 14px;width:100%}
+.unitEntry{min-width:0;border:1px solid #dde4ee;border-radius:16px;padding:16px;margin:14px 0}
+.formatGuide{padding:0 16px 16px;line-height:1.6}
+.formatGuide blockquote{margin:12px 0;padding:12px;background:#effafa;border-left:4px solid #4bc2c4}
+.topic-name{line-height:1.55}.topic-actions{display:flex;gap:4px}
+@media(max-width:680px){.topic-row .tag{grid-column:2/4}.topic-actions{grid-column:2/4}}
+.chapterBody{padding:8px 6px 12px}
+.chapterBody p{white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere;margin:8px 0 16px}
+.chapterBody .fold small{display:block;padding:0 12px 12px;color:#545e77}
+#editModal .modal{max-height:90dvh;overflow:auto}
+#editDescription{font-weight:600}

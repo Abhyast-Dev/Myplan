@@ -415,6 +415,20 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
 .addContent small{color:#545e77}
 .addContent [role=alert]{color:#a32045;font-size:14px}
 .addContent .actions{justify-content:flex-end}
+.entryModes{display:flex;background:#eef5f7;border-radius:14px;padding:5px;margin:18px 0}
+.entryModes button{flex:1;background:none;border:none;color:#272b6a;border-radius:10px;font-weight:650;padding:12px 5px;cursor:pointer}
+.entryModes [aria-pressed=true]{background:#272b6a;color:white}
+#uploadPane .input{display:block;margin:6px 0 14px;width:100%}
+.unitEntry{min-width:0;border:1px solid #dde4ee;border-radius:16px;padding:16px;margin:14px 0}
+.formatGuide{padding:0 16px 16px;line-height:1.6}
+.formatGuide blockquote{margin:12px 0;padding:12px;background:#effafa;border-left:4px solid #4bc2c4}
+.topic-name{line-height:1.55}.topic-actions{display:flex;gap:4px}
+@media(max-width:680px){.topic-row .tag{grid-column:2/4}.topic-actions{grid-column:2/4}}
+.chapterBody{padding:8px 6px 12px}
+.chapterBody p{white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere;margin:8px 0 16px}
+.chapterBody .fold small{display:block;padding:0 12px 12px;color:#545e77}
+#editModal .modal{max-height:90dvh;overflow:auto}
+#editDescription{font-weight:600}
 </style>
 <script>/**
  * @licstart The following is the entire license notice for the
@@ -494,29 +508,25 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
     <section class="card section" id="setupCard">
       <div id="emptyMessage">
         <h2 class="title">Start with your syllabus</h2>
-        <p class="muted">Choose a PDF with selectable text. You can check and edit it before saving.</p>
+        <p class="muted">Upload your JEE syllabus or create your own. Review it before saving.</p>
       </div>
 
       <div id="loadedMessage" class="hidden muted"></div>
 
       <button class="btn ghost hidden" id="replacePlan">Choose another syllabus</button><div class="onboard" id="uploadPane" style="margin-top:24px">
         <div>
-          <div class="grid2">
-            <div class="field">
-              <label for="studentName">Nickname (optional)</label>
-              <input class="input" id="studentName" placeholder="What should we call you?" />
-            </div>
-
-            <div class="field">
-              <label for="pdfFile">Upload syllabus PDF</label>
-              <input class="input" type="file" id="pdfFile" accept="application/pdf,.pdf" />
-            </div>
-          </div>
-
-          <div class="actions" style="margin-top:18px">
-            <button class="btn primary" id="readPdfBtn">Check syllabus</button>
-          </div>
-
+<label>Nickname (optional)<input class="input" id="studentName" placeholder="What should we call you?"></label>
+<div class="entryModes"><button id="pdfMode">Upload PDF</button><button id="typeMode">Type my syllabus</button></div>
+<div id="pdfPane">
+<details class="fold"><summary>Which PDF format works best?</summary>
+<div class="formatGuide">Use the JEE Main syllabus PDF with selectable text. For your own PDF, use one column and put each heading on a separate line as shown below.
+<blockquote><b>Subject: Mathematics</b><br><b>Unit 1: Matrices</b><br>Types of matrices, addition and multiplication.<br><b>Unit 2: Determinants</b><br>Properties of determinants and evaluation.</blockquote>
+Repeat the Subject heading for each new subject. All text under a unit stays together as its description. Avoid scans, tables and text boxes. Check formulas in the preview.</div></details>
+<label for="pdfFile">Syllabus PDF</label><input class="input" type="file" id="pdfFile" accept="application/pdf,.pdf">
+<button class="btn primary" id="readPdfBtn">Check syllabus</button></div>
+<form id="typedPane" hidden><label>Plan name (optional)<input id="planName" class="input" placeholder="My syllabus"></label>
+<p>Enter one chapter at a time. Add topics later if you want to track them separately.</p><div id="entries"></div>
+<div class="actions"><button type="button" id="moreUnit" class="btn ghost">+ Add another chapter</button><button class="btn primary">Check syllabus</button></div></form>
           <p class="status" id="status">Your work stays in this browser. Back it up in Settings.</p>
         </div>
 
@@ -540,7 +550,7 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
       <div class="toolbar">
         <div>
           <h2 class="title">My syllabus</h2>
-          <p class="muted">Click a subject or chapter to expand. Mark a chapter to update all its topics.</p>
+          <p class="muted">Open a chapter to read its description, rate your preparation or add your own topics.</p>
         </div>
         <div class="mini-stat" id="overallMini"></div>
       </div>
@@ -548,7 +558,7 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
       <div class="toolbar">
         <input class="input search" id="searchInput" placeholder="Search subject, chapter, topic..." />
         <select class="input" id="filterSelect" style="max-width:180px">
-          <option value="all">All topics</option>
+          <option value="all">All chapters</option>
 
 
         </select>
@@ -624,7 +634,7 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
         <input type="hidden" id="modalId" />
         <label>
           <b>Name</b>
-          <input class="input" id="modalName" style="margin-top:8px" />
+          <textarea class="input" id="modalName" rows="5" style="margin-top:8px"></textarea><span id="editDescription" hidden>Chapter description<textarea class="input" id="chapterDescription" rows="6"></textarea></span>
         </label>
       </div>
       <div class="modal-foot">
@@ -729,12 +739,12 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
       const lines=[]; let currentY=null; let line=[];
       for(const it of items){
         if(currentY===null || Math.abs(it.y-currentY)<=4){ line.push(it.str); currentY = currentY ?? it.y; }
-        else { lines.push(joinLine(line)); line=[it.str]; currentY=it.y; }
+        else { lines.push(joinLine(line)); if(currentY-it.y>Math.max(20,Math.abs(it.transform?.[3]||it.height||12)*1.75)&&/[.!?]$/.test(lines.at(-1)))lines.push(''); line=[it.str]; currentY=it.y; }
       }
       if(line.length) lines.push(joinLine(line));
       pages.push(lines.join('\n'));
     }
-    return pages.join('\n\n');
+    return pages.join('\n');
   };
 
   Parser.parsePdfFile = async function(file){
@@ -744,6 +754,7 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
 
   Parser.parseText = function(text, fileName='uploaded.pdf'){
     const raw = normalizeRaw(text);
+    if(/^Subject\s*:\s*\S/im.test(raw)&&/^(?:Chapter|Section|Unit)\s*\d*\s*:/im.test(raw))return standard(raw,fileName);
     const compact = raw.replace(/\s+/g,' ');
     if(/JEE\s*\(?Main\)?|B\.E\.\/B\.Tech|B\.Arch|B\.Planning/i.test(compact)) return parseJee(raw, fileName);
     if(/NEET\s*\(?UG\)?|SYLLABUS FOR NEET/i.test(compact)) return parseEntrance(raw, fileName, 'NEET UG Syllabus Tracker', ['Physics','Chemistry','Biology','Botany','Zoology']);
@@ -1015,7 +1026,7 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
     let title=''; let body='';
     if(lines.length && lines[0].length <= 140){
       title = lines[0];
-      body = lines.slice(1).join(' ');
+      body = chunk.slice(chunk.indexOf('\n')+1);
     } else {
       const oneLine = chunk.replace(/\n/g,' ').replace(/\s+/g,' ').trim();
       const titleMatch = oneLine.match(/^([A-Z][A-Z0-9 ,()\/&.'’\-–]{5,120})(?=\s+[A-Z][a-z]|\s+[a-z]|$)/);
@@ -1028,6 +1039,7 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
     }
     title = cleanName(title.replace(/^(UNIT|Unit)\s*[-–]?\s*(\d+|[IVX]+)\s*[:.]?/i,'')) || fallback;
     body = body.trim() || chunk.replace(title,'');
+    if(/diff.*equations/i.test(title))body=body.replace(/homogeneous\s*[𝐀𤐀𝑑�\s]+and linear/giu,'homogeneous and linear');
     const topics = splitTopics(body).map(t=>({id:id(), name:t}));
     // If the body itself did not split well, preserve it as a single topic rather than losing content.
     if(!topics.length && body.trim()) topics.push({id:id(), name:cleanTopic(body.trim())});
@@ -1035,24 +1047,29 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
   }
 
   function splitTopics(body){
-    let cleaned = cleanTopic(body)
-      .replace(/[●]/g,'•')
-      .replace(/\s+/g,' ')
-      .trim();
-    if(!cleaned) return [];
-    // Remove common administrative noise without deleting syllabus content.
-    cleaned = cleaned.replace(/File No\..*?(?=(UNIT|PHYSICS|CHEMISTRY|BIOLOGY|$))/gi,' ')
-                     .replace(/Generated from eOffice.*?(?=(UNIT|PHYSICS|CHEMISTRY|BIOLOGY|$))/gi,' ');
-    let pieces = cleaned.split(/(?:•|\u2022|;|\.\s+(?=[A-Z0-9])|\b\d+\.\s+|,\s+(?=[A-Z][a-z]{2,}))/).map(x=>x.trim());
-    if(pieces.length < 3) pieces = cleaned.split(/;|,|\band\b/i).map(x=>x.trim());
-    const out=[];
-    pieces.forEach(p=>{
-      p = cleanTopic(p.replace(/^[-–:,.;\s]+|[-–:,.;\s]+$/g,''));
-      if(isUsefulTopic(p)) out.push(p);
-    });
-    return dedupeStrings(out);
+    // Only explicit boundaries divide learning items. Preserve punctuation and long text.
+    return body.replace(/\r/g,'').replace(/[•●▪◦]/g,'\n• ')
+      .split(/\n[ \t]*\n+|\n(?=[ \t]*(?:•|[-–]\s+|\(?\d{1,3}[.)]\s+|\([a-z]\)\s+))/i)
+      .map(s=>s.trim().replace(/^(?:•|[-–]\s+)\s*/,'').replace(/\s+/g,' ')).filter(Boolean);
   }
-
+  Parser.paragraphs=splitTopics;
+  function standard(text,fileName){
+    const subjects=[];let s,c;
+    for(const line of text.split('\n')){
+      const h=line.match(/^Subject\s*:\s*(.+)$/i),u=line.match(/^(?:Unit|Chapter|Section)\s*\d*\s*:\s*(.+)$/i);
+      if(h){s={name:h[1],chapters:[]};subjects.push(s);c=null}
+      else if(u&&s){c={name:u[1],lines:[]};s.chapters.push(c)}
+      else if(c)c.lines.push(line)
+    }
+    for(const sub of subjects){
+      if(!sub.chapters.length)throw Error('Add a unit heading under '+sub.name);
+      for(const ch of sub.chapters){
+        ch.topics=splitTopics(ch.lines.join('\n'));
+        if(!ch.topics.length)throw Error('Add content below '+ch.name)
+      }
+    }
+    return newPlan({subjects},'My syllabus',fileName);
+  }
   function stripBoilerplate(text){
     return normalizeRaw(text)
       .replace(/Syllabus\s+for\s+JEE\s*\(Main\)\s*-\s*2026/gi,'')
@@ -1115,7 +1132,7 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
           const m=t.name.match(/linear differential equation of the type\s*(.*)$/i);
           if(m&&m[1].includes('+')&&m[1].includes('=')&&
             (Parser.suspect(m[1])||/^[\s𝑑+.=()]+$/u.test(m[1]))){
-            t.name=t.name.slice(0,m.index)+'Linear differential equation of the type dy/dx + p(x)y = q(x)';
+            t.name=t.name.slice(0,m.index)+(m.index?'linear':'Linear')+' differential equation of the type dy/dx + p(x)y = q(x)';
           }
           if(/^solution of a homogeneous[ �𝐀𤐀𝑑]*$/iu.test(t.name))t.name='Solution of a homogeneous differential equation';
         }
@@ -1138,6 +1155,9 @@ document.addEventListener('DOMContentLoaded', init);
 function init(){
   if(window.pdfjsLib){ pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js'; }
   plan = loadPlan(); MyPlanParser.repairMath(plan);
+  for(const ch of allChapters())if(ch.description===undefined){
+    ch.description=ch.topics.map(t=>t.name).join('\n');ch.legacyTopics=ch.topics.length>0;
+  }
   bind();
   wire();
   renderAll();
@@ -1235,7 +1255,7 @@ async function readPdf(){
     $('readPdfBtn').disabled=true;
     const parsed = await MyPlanParser.parsePdfFile(file);
     draft=parsed;
-    if(!draft.syllabus.subjects.length) throw Error('No subjects found');
+    if(!draft.syllabus.subjects.length){draft=null;throw Error('No subjects found')}
     preview();
 
 
@@ -1247,7 +1267,7 @@ async function readPdf(){
 
   }catch(err){
     console.error(err);
-    setStatus('Could not read this PDF: ' + (err && err.message ? err.message : 'unknown error') + '. Please check that this is a text-based PDF.');
+    setStatus('Could not read this PDF: ' + (err && err.message ? err.message : 'unknown error') + '. Use a text-based PDF or select Type my syllabus.');
   }finally{ $('readPdfBtn').disabled=false; }
 }
 /*function importJsonFile(e){
@@ -1274,7 +1294,7 @@ function renderSetupState(){
   document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.classList.toggle('hidden',!has&&!['setup','settings'].includes(b.dataset.tab)));
   $('emptyMessage').classList.toggle('hidden',has);
   $('loadedMessage').classList.toggle('hidden',!has);
-  if(has){ const c=countAll(); $('loadedMessage').innerHTML=`<b>${safe(plan.syllabus.title||'Loaded syllabus')}</b><br>${c.subjects} subjects • ${coverage().total} chapters • ${c.topics} topics`; }
+  if(has){ const c=countAll(); $('loadedMessage').innerHTML=`<b>${safe(plan.syllabus.title||'Loaded syllabus')}</b><br>${c.subjects} subjects • ${coverage().total} chapters`; }
 }
 function showTab(tab){
   if(!tab) return;
@@ -1347,25 +1367,36 @@ function subjectNode(subject,q,filter){
   children.unshift(addButton('Add chapter or section',()=>addContent(subject)));
   const c=countAll(subject);
   const node=makeNode('subject', subject.name, `${c.done}/${c.topics} prepared`, children, `<button class="btn small ghost" data-edit-subject="${subject.id}">Edit</button><button class="btn small warn" data-delete-subject="${subject.id}">Delete</button>`, subject.id);
-  decorate(node,allTopics(subject),null,subject);
+  decorate(node,allChapters(subject),null,subject);
   node.querySelector('[data-edit-subject]')?.addEventListener('click',e=>{e.stopPropagation(); openModal('subject', subject.id);});
   node.querySelector('[data-delete-subject]')?.addEventListener('click',e=>{e.stopPropagation(); deleteSubject(subject.id);});
   return node;
 }
 function chapterNode(subject,ch,q,filter){
-  const topicEls=[]; (ch.topics||[]).forEach(t=>{ const d=isDone(t.id); const hay=(subject.name+' '+ch.name+' '+t.name).toLowerCase(); if(q && !hay.includes(q)) return; if(filter!=='all'&&level(t)!==filter)return; topicEls.push(topicRow(t)); });
-  const hasMatch=(subject.name+' '+ch.name+' '+(ch.topics||[]).map(t=>t.name).join(' ')).toLowerCase().includes(q);
-  if((q && !hasMatch && !topicEls.length) || (!topicEls.length && filter!=='all')) return null;
-  const done=(ch.topics||[]).filter(t=>isDone(t.id)).length, total=(ch.topics||[]).length;
-  const actions=`<button class="btn small soft" data-state-ch="${ch.id}">Set chapter status</button><button class="btn small ghost" data-reset-ch="${ch.id}">Reset</button><button class="btn small ghost" data-edit-ch="${ch.id}">Edit</button>`;
-  topicEls.unshift(addButton('Add topics',()=>addContent(subject,ch)));
-  const node=makeNode('chapter', ch.name, `${done}/${total} prepared`, topicEls, actions, ch.id);
-  decorate(node,ch.topics,ch);
-  node.querySelector('[data-state-ch]').addEventListener('click',e=>{e.stopPropagation(); openStatusModal('chapter', ch.id);});
-  node.querySelector('[data-reset-ch]').addEventListener('click',e=>{e.stopPropagation(); resetChapter(ch.id);});
-  node.querySelector('[data-edit-ch]').addEventListener('click',e=>{e.stopPropagation(); openModal('chapter', ch.id);});
-  return node;
+ const hay=[subject.name,ch.name,ch.description,...ch.topics.map(t=>t.name)].join(' ').toLowerCase();
+ if((q&&!hay.includes(q))||(filter!=='all'&&level(ch)!==filter))return null;
+ const body=document.createElement('div');body.className='chapterBody';
+ if(ch.description){
+   const p=document.createElement('p');p.textContent=ch.description;body.append(p)
+ }
+ const controls=document.createElement('div');controls.className='actions';
+ const rate=document.createElement('button');rate.className='btn primary small';
+ rate.textContent=level(ch)===levels[4]?'Rate chapter':'Update chapter rating';
+ rate.onclick=()=>openStatusModal('chapter',ch.id);
+ controls.append(rate,addButton('Add topic',()=>addContent(subject,ch)));body.append(controls);
+ if(ch.topics.length){
+   const optional=document.createElement('details');optional.className='fold';
+   optional.open=openedTopics.has(ch.id)||!!q;
+   optional.ontoggle=()=>{if(optional.isConnected){if(optional.open)openedTopics.add(ch.id);else openedTopics.delete(ch.id)}};
+   optional.innerHTML='<summary>My topics ('+ch.topics.length+')</summary><small>These ratings are separate from your chapter rating.</small>';
+   ch.topics.forEach(t=>optional.append(topicRow(t)));body.append(optional)
+ }
+ const node=makeNode('chapter',ch.name,'',[body],'<button class="btn small ghost" data-edit-ch>Edit</button>',ch.id);
+ decorate(node,[ch],ch);
+ node.querySelector('[data-edit-ch]').onclick=e=>{e.stopPropagation();openModal('chapter',ch.id)};
+ return node
 }
+const openedTopics=new Set();
 function makeNode(type,title,meta,children,actions='',id=''){
   const div=document.createElement('div'); div.className=`node ${type==='chapter'?'chapter':''}`;
   if(id) div.dataset.nodeId=id;
@@ -1388,11 +1419,12 @@ function topicRow(t){
   row.addEventListener('click',()=>openStatusModal('topic',t.id));
 
   row.querySelector('[data-edit-topic]').addEventListener('click',e=>{e.stopPropagation(); openModal('topic',t.id);});
+  if(t.name.length>1){
+   const split=document.createElement('button');split.className='btn small ghost';split.textContent='Split';split.onclick=e=>{e.stopPropagation();splitItem(t)};row.querySelector('.topic-actions').append(split)
+  }
   return row;
 }
-function markChapter(chapterId,state,note){ const ch=findChapter(chapterId); if(!ch)return; (ch.topics||[]).forEach(t=>setTopicState(t.id,state,note||topicRecord(t.id).note)); save(); renderAll(); }
-function resetChapter(chapterId){ const ch=findChapter(chapterId); if(!ch)return; (ch.topics||[]).forEach(t=>delete plan.progress.topics[t.id]); save(); renderAll(); }
-function deleteSubject(subjectId){ const s=findSubject(subjectId); if(!s)return; if(!confirm(`Delete ${s.name}? This removes the subject and its progress.`))return; const ids=new Set(); (s.chapters||[]).forEach(c=>(c.topics||[]).forEach(t=>ids.add(t.id))); plan.syllabus.subjects=plan.syllabus.subjects.filter(x=>x.id!==subjectId); ids.forEach(id=>delete plan.progress.topics[id]); save(); renderAll(); setStatus('Subject deleted.'); }
+function deleteSubject(subjectId){ const s=findSubject(subjectId); if(!s)return; if(!confirm(`Delete ${s.name}? This removes the subject and its progress.`))return; const ids=new Set(s.chapters.map(c=>c.id)); (s.chapters||[]).forEach(c=>(c.topics||[]).forEach(t=>ids.add(t.id))); plan.syllabus.subjects=plan.syllabus.subjects.filter(x=>x.id!==subjectId); ids.forEach(id=>delete plan.progress.topics[id]); save(); renderAll(); setStatus('Subject deleted.'); }
 
 
 
@@ -1470,7 +1502,7 @@ function resetPerformance(){ if(!confirm('Reset all examination records? Syllabu
 function exportPerformance(){ download({learnerName:plan.learnerName||'', syllabusTitle:plan.syllabus?.title||'', exams:exams()}, 'my-plan-performance.json'); }
 
 function renderSettings(){
-  $('settingsSummary').innerHTML=hasSyllabus()?`${safe(plan.syllabus.title)} • ${countAll().topics} topics`:'No syllabus loaded';
+  $('settingsSummary').innerHTML=hasSyllabus()?`${safe(plan.syllabus.title)} • ${coverage().total} chapters`:'No syllabus loaded';
 }
 
 function buildStatusModal(){
@@ -1486,9 +1518,9 @@ function openStatusModal(type,id){
   $('statusModal').dataset.type=type; $('statusModal').dataset.id=id;
   $('statusModalTitle').textContent= type==='chapter' ? 'Set this chapter status' : 'How prepared are you?';
   $('statusModalSub').textContent= target.name;
-  $('statusNote').value = type==='topic' ? (topicRecord(id).note||'') : '';
+  $('statusNote').value = topicRecord(id).note||'';
   const choices=document.querySelectorAll('#statusModal .state');
-  let pick=type==='topic'?level(target):'';
+  let pick=level(target);
   function highlight(){choices.forEach(b=>b.classList.toggle('selected',b.dataset.state===pick));}
   choices.forEach(b=>b.onclick=()=>{pick=b.dataset.state;highlight()});highlight();
   $('applyState').onclick=()=>{if(!pick)return alert('Choose a status');saveStatusChoice(pick==='Not Assessed'?'':pick)};
@@ -1497,29 +1529,30 @@ function openStatusModal(type,id){
 function closeStatusModal(){ $('statusModal')?.classList.add('hidden'); }
 function saveStatusChoice(state){
   const type=$('statusModal').dataset.type, id=$('statusModal').dataset.id, note=$('statusNote').value.trim();
-  if(type==='chapter') markChapter(id,state,note); else { setTopicState(id,state,note); save(); renderAll(); }
+  setTopicState(id,state,note); save(); renderAll();
   closeStatusModal();
 }
 
 function openModal(type,id){
   const target = type==='subject'?findSubject(id):type==='chapter'?findChapter(id):findTopic(id);
   if(!target)return;
+  $('editDescription').hidden=type!=='chapter';$('chapterDescription').value=target.description||'';
   $('modalTitle').textContent=`Edit ${type}`; $('modalName').value=target.name; $('modalType').value=type; $('modalId').value=id; $('editModal').classList.remove('hidden');
 }
 function closeModal(){ $('editModal')?.classList.add('hidden'); }
-function saveModal(){ const type=$('modalType').value,id=$('modalId').value,name=$('modalName').value.trim(); if(!name)return; const target=type==='subject'?findSubject(id):type==='chapter'?findChapter(id):findTopic(id); if(target){target.name=name; save(); renderAll(); closeModal();} }
+function saveModal(){ const type=$('modalType').value,id=$('modalId').value,name=$('modalName').value.trim(); if(!name)return; const target=type==='subject'?findSubject(id):type==='chapter'?findChapter(id):findTopic(id); if(target){target.name=name;if(type==="chapter")target.description=$("chapterDescription").value.trim(); save(); renderAll(); closeModal();} }
 function deleteModalTarget(){
   const type=$('modalType').value,id=$('modalId').value; if(!confirm(`Delete this ${type}?`))return;
   if(type==='subject') deleteSubject(id);
-  if(type==='chapter'){ plan.syllabus.subjects.forEach(s=>{s.chapters=s.chapters.filter(c=>{ if(c.id===id){c.topics.forEach(t=>delete plan.progress.topics[t.id]); return false;} return true;});}); save(); renderAll(); }
-  if(type==='topic'){ plan.syllabus.subjects.forEach(s=>s.chapters.forEach(c=>{c.topics=c.topics.filter(t=>t.id!==id); delete plan.progress.topics[id];})); save(); renderAll(); }
+  if(type==='chapter'){ plan.syllabus.subjects.forEach(s=>{s.chapters=s.chapters.filter(c=>{ if(c.id===id){delete plan.progress.topics[id];c.topics.forEach(t=>delete plan.progress.topics[t.id]); return false;} return true;});}); save(); renderAll(); }
+  if(type==='topic'){ plan.syllabus.subjects.forEach(s=>s.chapters.forEach(c=>{if(draft.syllabus.source!=='Typed')c.topics=c.topics.filter(t=>t.id!==id); delete plan.progress.topics[id];})); save(); renderAll(); }
   closeModal();
 }
 function resetProgress(){ if(!confirm('Reset all progress? Syllabus will remain.'))return; plan.progress={topics:{},notes:{}}; save(); renderAll(); }
 function resetAll(){
   if(!confirm('Start over? This removes syllabus, progress, performance and review data from this browser.')) return;
 
-  localStorage.removeItem(STORE);
+  localStorage.removeItem(STORE);$('typedPane').reset();while($('entries').children.length>1)$('entries').lastChild.remove();
   plan = emptyPlan(); draft=null;
   openNodes.clear();
 
@@ -1556,9 +1589,9 @@ function exportProfile(){ download(plan, 'my-plan-profile.json'); }
 function download(obj,name){ const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url); }
 function exportPdfReport(){
   if(!hasSyllabus()) return alert('No syllabus loaded.');
-  const c=countAll(); $('reportName').textContent=plan.learnerName||'Learner'; $('reportDate').textContent=new Date().toLocaleString(); $('reportTitle').textContent=plan.syllabus.title||'My Plan'; $('reportOverall').textContent=`${coverage().label} · ${coverage().detail} | ${summary(allTopics())}`;
+  const c=countAll(); $('reportName').textContent=plan.learnerName||'Learner'; $('reportDate').textContent=new Date().toLocaleString(); $('reportTitle').textContent=plan.syllabus.title||'My Plan'; $('reportOverall').textContent=`${coverage().label} · ${coverage().detail} | ${summary(allChapters())}`;
   const rows=$('reportRows'); rows.innerHTML='';
-  plan.syllabus.subjects.forEach(s=>{const r=countAll(s); const div=document.createElement('div'); div.className='report-row'; div.innerHTML=`<div><b>${safe(s.name)}</b><br>${coverage(s).label} · ${coverage(s).detail}<br><span>${summary(allTopics(s))}</span></div>`; rows.appendChild(div);});
+  plan.syllabus.subjects.forEach(s=>{const r=countAll(s); const div=document.createElement('div'); div.className='report-row'; div.innerHTML=`<div><b>${safe(s.name)}</b><br>${coverage(s).label} · ${coverage(s).detail}<br><span>${summary(allChapters(s))}</span></div>`; rows.appendChild(div);});
   const tpl=$('pdfTemplate'); tpl.classList.remove('hidden'); html2pdf().set({margin:10,filename:`My_Plan_${(plan.learnerName||'Progress').replace(/\W+/g,'_')}.pdf`,image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(tpl).save().then(()=>tpl.classList.add('hidden'));
 }
 function findSubject(id){return plan.syllabus.subjects.find(s=>s.id===id)}
@@ -1571,7 +1604,7 @@ function level(t){
  const r=topicRecord(t.id);
  return r.state==='Not Prepared'?levels[3]:r.state||(r.done?levels[0]:levels[4]);
 }
-function allTopics(s){return (s?[s]:plan.syllabus.subjects).flatMap(x=>x.chapters.flatMap(c=>c.topics))}
+function allChapters(s){return (s?[s]:plan.syllabus.subjects).flatMap(x=>x.chapters)}
 function totals(ts){return levels.map(l=>ts.filter(t=>level(t)===l).length)}
 function summary(ts){return totals(ts).map((n,i)=>levels[i]+' '+n).join(' · ')}
 function addButton(label,action){
@@ -1586,8 +1619,8 @@ function addContent(subject,chapter){
  <p class="muted">${[subject,chapter].filter(Boolean).map(x=>safe(x.name)).join(' › ')}</p>
  ${subject?'':'<label>Subject name<input class="input" name="subject" required placeholder="e.g. Science"></label>'}
  ${chapter?'':'<label>Chapter or section name<input class="input" name="chapter" required placeholder="e.g. Electricity"></label>'}
- <label>Topics · one per line<textarea class="input" name="topics" rows="4" placeholder="Type or paste topics here" ${chapter?'required':''}></textarea></label>
- <small>${chapter?'New topics start as Not Assessed.':'You can leave topics blank and add them later.'}</small>
+ <label>${chapter?"Topics · one per line":"Chapter description (optional)"}<textarea class="input" name="topics" rows="4" placeholder="Type or paste here" ${chapter?'required':''}></textarea></label>
+ <small>${chapter?'New topics start as Not Assessed.':'Add individual topics later if you wish.'}</small>
  <p role="alert"></p><div class="actions"><button type="button" class="btn ghost">Cancel</button><button class="btn primary" type="submit">Add to syllabus</button></div></form>`;
  const form=dialog.querySelector('form'),fields=form.elements;
  dialog.querySelector('.ghost').onclick=()=>dialog.close();
@@ -1603,7 +1636,8 @@ function addContent(subject,chapter){
    if(!s.name||!c.name)return warn('Please enter a name.');
    if(!subject&&duplicate(plan.syllabus.subjects,s.name))return warn('That subject already exists. Open it to add a chapter.');
    if(!chapter&&duplicate(s.chapters,c.name))return warn('That section already exists. Open it to add topics.');
-   const topics=fields.topics.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(entry);
+   if(!chapter)c.description=fields.topics.value.trim();
+   const topics=!chapter?[]:fields.topics.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(entry);
    if(chapter&&!topics.length)return warn('Enter at least one topic.');
    const seen=new Set(c.topics.map(t=>key(t.name)));
    for(const t of topics){
@@ -1618,7 +1652,7 @@ function addContent(subject,chapter){
      c.topics.length=oldLength;if(!chapter)s.chapters.pop();if(!subject)plan.syllabus.subjects.pop();
      return warn('Could not save. Check available browser storage.');
    }
-   openNodes.add(s.id);openNodes.add(c.id);
+   openNodes.add(s.id);openNodes.add(c.id);openedTopics.add(c.id);
    scope='';$('filterSelect').value='all';$('searchInput').value='';
    dialog.close();renderAll();
    const node=$('treeRoot').querySelector('[data-node-id="'+c.id+'"]');
@@ -1628,7 +1662,63 @@ function addContent(subject,chapter){
  document.body.append(dialog);dialog.showModal();
 }
 
+function inputMethods(){
+ const mode=manual=>{
+   if(draft)cancelDraft();
+   $('pdfPane').hidden=manual;$('typedPane').hidden=!manual;
+   $('pdfMode').setAttribute('aria-pressed',!manual);$('typeMode').setAttribute('aria-pressed',manual);
+ };
+ $('pdfMode').onclick=()=>mode(false);$('typeMode').onclick=()=>mode(true);
+ function unit(){
+   const row=document.createElement('fieldset');row.className='unitEntry';
+   row.innerHTML='<label>Subject<input required class="input" placeholder="Mathematics"></label><label>Chapter or section<input required class="input" placeholder="Differential equations"></label><label>Chapter description (optional)<textarea class="input" rows="4" placeholder="Type or paste the full chapter description."></textarea></label><button type="button" class="btn small ghost">Remove</button>';
+   const list=$('entries');
+   row.querySelector('button').onclick=()=>{
+     if([...row.querySelectorAll('input,textarea')].some(x=>x.value.trim())&&!confirm('Remove this entry?'))return;
+     row.remove();if(!list.children.length)unit()
+   };
+   if(list.lastChild)row.querySelector('input').value=list.lastChild.querySelector('input').value;
+   list.append(row);return row
+ }
+ unit();$('moreUnit').onclick=()=>unit().querySelector('input').focus();
+ $('typedPane').onsubmit=e=>{
+   e.preventDefault();const subjects=[];
+   for(const row of $('entries').children){
+     const [name,title,body]=[...row.querySelectorAll('input,textarea')].map(x=>x.value.trim());
+     const topics=[body||title];
+     if(!name||!title)return alert('Enter a subject and chapter name.');
+     let s=subjects.find(x=>x.name.toLowerCase()===name.toLowerCase());
+     if(!s){s={name,chapters:[]};subjects.push(s)}
+     let ch=s.chapters.find(x=>x.name.toLowerCase()===title.toLowerCase());
+     if(!ch){ch={name:title,topics:[]};s.chapters.push(ch)}
+     ch.topics.push(...topics)
+   }
+   draft=MyPlanParser.newPlan({subjects},$('planName').value.trim()||'My syllabus','Typed');preview()
+ };
+ $('uploadPane').addEventListener('input',e=>{if(draft&&e.target.id!=='studentName')cancelDraft()});
+ mode(false)
+}
+function splitItem(t){
+ const d=document.createElement('dialog');d.className='addContent';
+ d.innerHTML='<form><h2>Split into topics</h2><p>Press Enter where each new topic should begin. The first keeps your rating and note. The others start as Not Assessed.</p><textarea aria-label="One topic per line" rows="8" class="input"></textarea><p role="alert"></p><div class="actions"><button type="button" class="btn ghost">Cancel</button><button class="btn primary">Save split</button></div></form>';
+ const area=d.querySelector('textarea');area.value=t.name;
+ d.querySelector('.ghost').onclick=()=>d.close();d.onclose=()=>d.remove();
+ d.querySelector('form').onsubmit=e=>{
+  e.preventDefault();const parts=area.value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(parts.length<2){d.querySelector('[role=alert]').textContent='Enter at least two lines.';return}
+  const s=plan.syllabus.subjects.find(s=>s.chapters.some(c=>c.topics.includes(t))),c=s.chapters.find(c=>c.topics.includes(t));
+  const pos=c.topics.indexOf(t);
+  const next=parts.map((name,i)=>({name,id:i?crypto.randomUUID():t.id}));
+  c.topics.splice(pos,1,...next);
+  try{save()}catch{c.topics.splice(pos,next.length,t);d.querySelector('[role=alert]').textContent='Could not save. Check browser storage.';return}
+  openNodes.add(s.id);openNodes.add(c.id);openedTopics.add(c.id);$('filterSelect').value='all';$('searchInput').value='';d.close();renderAll();
+  $('treeRoot').querySelector('[data-node-id="'+c.id+'"]').scrollIntoView({block:'nearest'})
+ };
+ document.body.append(d);d.showModal()
+}
+
 function wire(){
+ inputMethods();
  $('expandAllBtn').before(addButton('Add subject',()=>addContent()));
  $('replacePlan').onclick=()=>$('uploadPane').classList.toggle('hidden');
  if(location.protocol==='file:')$('offline').textContent='Install My Plan from the hosted website.';
@@ -1657,7 +1747,7 @@ function preview(){
  const box=$('parseSubjects'),ss=draft.syllabus.subjects;
  box.replaceChildren();
  const jee=ss.some(s=>s.name.startsWith('B.Arch'));
- $('parseSummary').textContent='Open each subject to edit. Use one line per topic. Delete a line to leave it out. Check spellings against your PDF.';
+ $('parseSummary').textContent='Check the chapter names and descriptions. Each chapter gets one rating. Check any formulas before saving.';
  function field(obj,key,parent){
   const x=document.createElement('input');x.className='input';x.value=obj[key];x.ariaLabel='Edit '+x.value;x.oninput=()=>obj[key]=x.value.trim();parent.append(x)
  }
@@ -1669,43 +1759,32 @@ function preview(){
   s.group=s.name.startsWith('B.Arch')?1:s.name.startsWith('B.Planning')?2:0;
   const card=document.createElement('div');card.className='review-card';
   card.innerHTML='<label><input type="checkbox"> <b>'+safe(s.name)+'</b></label><details><summary>Check and edit</summary></details>';
-  s.tick=card.querySelector('input');s.tick.checked=!s.group;
+  s.tick=card.querySelector('input');s.tick.checked=!jee||!s.group;
   const d=card.querySelector('details');
   if(MyPlanParser.suspect(JSON.stringify(s.chapters))){d.querySelector('summary').textContent='Check symbols against the PDF';d.classList.add('checkSymbols')}
 field(s,'name',d);
   s.chapters.forEach(c=>{
-   c.topics=c.topics.filter(t=>!/^chapters?$/i.test(t.name.trim())&&!(c.topics.length>1&&t.name===c.name));
+   if(draft.syllabus.source!=='Typed')c.topics=c.topics.filter(t=>!/^chapters?$/i.test(t.name.trim())&&!(c.topics.length>1&&t.name===c.name));
    if(/^chapters?$/i.test(c.name))c.name='Chapter list';
    field(c,'name',d);
-   const x=document.createElement('textarea');x.className='input';x.ariaLabel='Topics for '+c.name;x.rows=Math.min(9,c.topics.length+2);x.value=c.topics.map(t=>t.name.replace(/^•\s*/,'')).join('\n');c.input=x;if(MyPlanParser.suspect(x.value))x.classList.add('flag');d.append(x)
+   const x=document.createElement('textarea');x.className='input';x.ariaLabel='Description for '+c.name;x.rows=Math.min(9,c.topics.length+2);x.value=c.topics.map(t=>t.name).join('\n');if(draft.syllabus.source==='Typed'&&x.value===c.name)x.value='';c.input=x;if(MyPlanParser.suspect(x.value))x.classList.add('flag');d.append(x)
   });box.append(card)
  });
  $('parseReview').classList.remove('hidden');$('parseReview').scrollIntoView();setStatus('Check your syllabus below.');
 }
 function commitDraft(){
  if(!draft)return;
- const subjects=draft.syllabus.subjects.filter(s=>s.tick.checked).map(s=>({id:s.id,name:s.name,chapters:s.chapters.map(c=>({id:c.id,name:c.name,topics:c.input.value.split('\n').map(x=>x.trim()).filter(Boolean).map(name=>({name,id:crypto.randomUUID()}))})).filter(c=>c.topics.length)}));
- if(!subjects.length||new Set(subjects.map(s=>s.name)).size!==subjects.length||subjects.some(s=>!s.name||!s.chapters.length||s.chapters.some(c=>!c.name)))return alert('Choose at least one subject. Give each subject a unique name and include a chapter with topics.');
+ const subjects=draft.syllabus.subjects.filter(s=>s.tick.checked).map(s=>({id:s.id,name:s.name,chapters:s.chapters.map(c=>({id:c.id,name:c.name,description:c.input.value.trim(),topics:[]}))}));
+ if(!subjects.length||new Set(subjects.map(s=>s.name)).size!==subjects.length||subjects.some(s=>!s.name||!s.chapters.length||s.chapters.some(c=>!c.name)))return alert('Choose at least one subject. Give each subject a unique name and include a named chapter.');
  if(hasSyllabus()&&!confirm('Replace the current plan, notes and marks? Cancel to download a backup in Settings first.'))return;
  const next={...draft,learnerName:$('studentName').value.trim(),syllabus:{...draft.syllabus,subjects},performance:{exams:[]}};
  localStorage.setItem(STORE,JSON.stringify(next));plan=next;scope="";cancelDraft();setStatus('Saved on this browser.');$('filterSelect').value='all';$('searchInput').value='';renderAll();showTab('tracker')
 }
 // A school PDF sometimes lists several numbered chapters under one heading.
-function chapterGroups(c){
- const ts=c.topics||[];
- if(/^chapters?(?: list)?[:.]?$/i.test(c.name.trim())&&ts.length&&ts.every(t=>/^chapter\s*[-.:–]?\s*\d/i.test(t.name.trim())))return ts.map(t=>[t]);
- return [ts];
-}
-function stage(ts){
- if(ts.length&&ts.every(t=>levels.slice(0,2).includes(level(t))))return 'Covered';
- if(ts.some(t=>levels.slice(0,3).includes(level(t))))return 'In progress';
- return 'Yet to start';
-}
-function coverage(s,c){
- const chapters=c?[c]:(s?[s]:plan.syllabus.subjects).flatMap(x=>x.chapters);
- const states=chapters.flatMap(chapterGroups).map(stage);
- const total=states.length,done=states.filter(x=>x==='Covered').length,partial=states.filter(x=>x==='In progress').length;
- return {total,done,partial,label:done+' of '+total+' '+(total===1?'chapter':'chapters')+' covered',detail:partial+' in progress · '+(total-done-partial)+' yet to start'};
+function coverage(s){
+ const chapters=allChapters(s),total=chapters.length,counts=totals(chapters);
+ const done=counts[0]+counts[1];
+ return {total,done,label:done+' of '+total+' '+(total===1?'chapter':'chapters')+' covered',detail:counts[2]+' preparing · '+counts[3]+' yet to prepare · '+counts[4]+' not assessed'};
 }
 function chapterBar(s){
  const a=coverage(s);
@@ -1713,7 +1792,7 @@ function chapterBar(s){
 }
 
 function renderProgressBarsMini(){
- const ts=allTopics();$('overallMini').innerHTML='<strong>'+coverage().label+'</strong><br>'+(ts.length-totals(ts)[4])+' of '+ts.length+' topics assessed';
+ const ts=allChapters();$('overallMini').innerHTML='<strong>'+coverage().label+'</strong><br>'+(ts.length-totals(ts)[4])+' of '+ts.length+' chapters assessed';
 }
 let scope='';
 function chips(ts){
@@ -1725,8 +1804,8 @@ function decorate(node,ts,ch,subject){
  meta.className='counts';
  function refresh(){
    const seen=ch&&plan.progress.visits?.[ch.id];
-   const tag=ch&&chapterGroups(ch).length===1?stage(ts):coverage(subject,ch).label;
-   meta.innerHTML='<span class="chapterTag">'+tag+'</span>'+(seen?'<span class="seen">✓ Visited</span>':'')+chips(ts);
+   const tag=ch?'<span class="tag t'+levels.indexOf(level(ch))+'">'+safe(level(ch))+'</span>':'<span class="chapterTag">'+coverage(subject).label+'</span>'+chips(ts);
+   meta.innerHTML=tag+(seen?'<span class="seen">✓ Visited</span>':'');
  }
  refresh();
  if(ch)node.querySelector('.node-head').addEventListener('click',()=>{
@@ -1742,29 +1821,29 @@ function renderReview(){
  if(!hasSyllabus()){box.textContent='Choose a syllabus first.';return}
  function group(key,name,n){
    const d=document.createElement('details');d.className='fold';d.dataset.key=key;d.open=opened.has(key);
-   d.innerHTML='<summary>'+safe(name)+' <small>'+n+' '+(n===1?'topic':'topics')+'</small></summary>';return d
+   d.innerHTML='<summary>'+safe(name)+' <small>'+n+' '+(n===1?'entry':'entries')+'</small></summary>';return d
  }
  for(const s of plan.syllabus.subjects){
-   const entries=s.chapters.map(c=>[c,c.topics.filter(t=>level(t)!==levels[4]||topicRecord(t.id).note)]).filter(x=>x[1].length);
+   const entries=s.chapters.map(c=>[c,[c,...c.topics].filter(t=>level(t)!==levels[4]||topicRecord(t.id).note)]).filter(x=>x[1].length);
    if(!entries.length)continue;
    const outer=group(s.id,s.name,entries.reduce((a,x)=>a+x[1].length,0));
    for(const [c,ts] of entries){
      const inner=group(c.id,c.name,ts.length);
      for(const t of ts){
        const b=document.createElement('button');b.className='reflect';
-       b.innerHTML='<strong>'+safe(t.name)+'</strong><span class="tag t'+levels.indexOf(level(t))+'">'+safe(level(t))+'</span><span>'+safe(topicRecord(t.id).note||'Add a reflection')+'</span>';
-       b.onclick=()=>openStatusModal('topic',t.id);inner.append(b)
+       b.innerHTML='<strong>'+(t===c?'Chapter reflection':safe(t.name))+'</strong><span class="tag t'+levels.indexOf(level(t))+'">'+safe(level(t))+'</span><span>'+safe(topicRecord(t.id).note||'Add a reflection')+'</span>';
+       b.onclick=()=>openStatusModal(t===c?'chapter':'topic',t.id);inner.append(b)
      }
      outer.append(inner)
    }
    box.append(outer)
  }
- if(!box.children.length)box.textContent='Rate a topic or add a note in My syllabus to see it here.';
+ if(!box.children.length)box.textContent='Rate a chapter or add a note in My syllabus to see it here.';
 }
 function renderProgress(){
  const box=$('progressContent');
  if(!hasSyllabus()){box.innerHTML='<button class="btn primary">Choose a syllabus</button>';box.firstChild.onclick=()=>showTab('setup');return}
- const ss=plan.syllabus.subjects,ts=allTopics();
+ const ss=plan.syllabus.subjects,ts=allChapters();
  function chart(items,k){
    return '<div class="dist">'+totals(items).map((n,i)=>{
      const percent=items.length?100*n/items.length:0;
@@ -1772,10 +1851,11 @@ function renderProgress(){
      return '<button class="metric t'+i+'" data-s="'+k+'" data-level="'+i+'" '+(n?'':'disabled')+'><span>'+levels[i]+'</span><strong>'+n+' / '+items.length+'</strong><span>'+label+'%</span><span class="track"><i style="width:'+percent+'%"></i></span></button>'
    }).join('')+'</div>';
  }
- box.innerHTML='<h3>'+safe(plan.syllabus.title)+'</h3>'+chapterBar()+'<p class="muted">A chapter counts as covered when every topic is Prepared or Well Prepared.</p><h3>Topic ratings</h3><p>You’ve assessed <b>'+(ts.length-totals(ts)[4])+' of '+ts.length+'</b> topics. Select a row to see those topics.</p>'+chart(ts,-1)+'<h3>By subject</h3>'+ss.map((s,k)=>{
-   const items=allTopics(s);
-   return '<details class="fold"><summary>'+safe(s.name)+' <small>'+(items.length-totals(items)[4])+' of '+items.length+' topics assessed</small>'+chapterBar(s)+'<span class="counts">'+chips(items)+'</span></summary>'+chart(items,k)+'</details>'
- }).join('')+'<button class="btn primary" id="browse">Browse all topics</button>';
+ box.innerHTML='<h3>'+safe(plan.syllabus.title)+'</h3>'+chapterBar()+'<p class="muted">Prepared and Well Prepared chapters count as covered. Optional topic ratings do not change these totals.</p><h3>Chapter ratings</h3><p>You’ve assessed <b>'+(ts.length-totals(ts)[4])+' of '+ts.length+'</b> chapters. Select a row to see those chapters.</p>'+chart(ts,-1)+'<h3>By subject</h3>'+ss.map((s,k)=>{
+   const items=allChapters(s);
+   return '<details class="fold"><summary>'+safe(s.name)+' <small>'+(items.length-totals(items)[4])+' of '+items.length+' chapters assessed</small>'+chapterBar(s)+'<span class="counts">'+chips(items)+'</span></summary>'+chart(items,k)+'</details>'
+ }).join('')+'<button class="btn primary" id="browse">Browse all chapters</button>';
+ if(ts.some(c=>c.legacyTopics&&!hasStatus(c.id)))box.insertAdjacentHTML('afterbegin','<p class="muted">Your earlier ratings and notes are saved in My topics. Rate each chapter separately to update this view.</p>');
  function browse(k,i){
    scope=ss[k]?.id||'';$('searchInput').value='';$('filterSelect').value=levels[i]||'all';showTab('tracker')
  }

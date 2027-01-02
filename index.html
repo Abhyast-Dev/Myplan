@@ -44,29 +44,25 @@
     <section class="card section" id="setupCard">
       <div id="emptyMessage">
         <h2 class="title">Start with your syllabus</h2>
-        <p class="muted">Choose a PDF with selectable text. You can check and edit it before saving.</p>
+        <p class="muted">Upload your JEE syllabus or create your own. Review it before saving.</p>
       </div>
 
       <div id="loadedMessage" class="hidden muted"></div>
 
       <button class="btn ghost hidden" id="replacePlan">Choose another syllabus</button><div class="onboard" id="uploadPane" style="margin-top:24px">
         <div>
-          <div class="grid2">
-            <div class="field">
-              <label for="studentName">Nickname (optional)</label>
-              <input class="input" id="studentName" placeholder="What should we call you?" />
-            </div>
-
-            <div class="field">
-              <label for="pdfFile">Upload syllabus PDF</label>
-              <input class="input" type="file" id="pdfFile" accept="application/pdf,.pdf" />
-            </div>
-          </div>
-
-          <div class="actions" style="margin-top:18px">
-            <button class="btn primary" id="readPdfBtn">Check syllabus</button>
-          </div>
-
+<label>Nickname (optional)<input class="input" id="studentName" placeholder="What should we call you?"></label>
+<div class="entryModes"><button id="pdfMode">Upload PDF</button><button id="typeMode">Type my syllabus</button></div>
+<div id="pdfPane">
+<details class="fold"><summary>Which PDF format works best?</summary>
+<div class="formatGuide">Use the JEE Main syllabus PDF with selectable text. For your own PDF, use one column and put each heading on a separate line as shown below.
+<blockquote><b>Subject: Mathematics</b><br><b>Unit 1: Matrices</b><br>Types of matrices, addition and multiplication.<br><b>Unit 2: Determinants</b><br>Properties of determinants and evaluation.</blockquote>
+Repeat the Subject heading for each new subject. All text under a unit stays together as its description. Avoid scans, tables and text boxes. Check formulas in the preview.</div></details>
+<label for="pdfFile">Syllabus PDF</label><input class="input" type="file" id="pdfFile" accept="application/pdf,.pdf">
+<button class="btn primary" id="readPdfBtn">Check syllabus</button></div>
+<form id="typedPane" hidden><label>Plan name (optional)<input id="planName" class="input" placeholder="My syllabus"></label>
+<p>Enter one chapter at a time. Add topics later if you want to track them separately.</p><div id="entries"></div>
+<div class="actions"><button type="button" id="moreUnit" class="btn ghost">+ Add another chapter</button><button class="btn primary">Check syllabus</button></div></form>
           <p class="status" id="status">Your work stays in this browser. Back it up in Settings.</p>
         </div>
 
@@ -90,7 +86,7 @@
       <div class="toolbar">
         <div>
           <h2 class="title">My syllabus</h2>
-          <p class="muted">Click a subject or chapter to expand. Mark a chapter to update all its topics.</p>
+          <p class="muted">Open a chapter to read its description, rate your preparation or add your own topics.</p>
         </div>
         <div class="mini-stat" id="overallMini"></div>
       </div>
@@ -98,7 +94,7 @@
       <div class="toolbar">
         <input class="input search" id="searchInput" placeholder="Search subject, chapter, topic..." />
         <select class="input" id="filterSelect" style="max-width:180px">
-          <option value="all">All topics</option>
+          <option value="all">All chapters</option>
 
 
         </select>
@@ -174,7 +170,7 @@
         <input type="hidden" id="modalId" />
         <label>
           <b>Name</b>
-          <input class="input" id="modalName" style="margin-top:8px" />
+          <textarea class="input" id="modalName" rows="5" style="margin-top:8px"></textarea><span id="editDescription" hidden>Chapter description<textarea class="input" id="chapterDescription" rows="6"></textarea></span>
         </label>
       </div>
       <div class="modal-foot">
