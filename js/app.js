@@ -1,4 +1,5 @@
 (function(){
+if('scrollRestoration' in history)history.scrollRestoration='manual';
 const STORE='MY_PLAN_FINAL_V1';
 let plan=null, activeTab='setup', charts={}, openNodes=new Set();
 const $=id=>document.getElementById(id);
@@ -20,13 +21,6 @@ function bind(){
   document
     .querySelectorAll('.tab[data-tab]')
     .forEach(btn => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
-
-  $('studentName')?.addEventListener('input', e => {
-    if(!plan) plan = emptyPlan();
-    plan.learnerName = e.target.value.trim();
-    save();
-
-  });
 
   $('readPdfBtn')?.addEventListener('click', readPdf);
 
@@ -98,8 +92,98 @@ $('confirmSaveParse').onclick=commitDraft; $('cancelParse').onclick=cancelDraft;
   buildStatusModal();
 }
 function emptyPlan(){ return {version:'MY_PLAN_1', createdAt:new Date().toISOString(), learnerName:'', syllabus:{title:'',source:'',subjects:[]}, progress:{topics:{}, notes:{}}, performance:{exams:[]}}; }
-function loadPlan(){ try{const p=JSON.parse(localStorage.getItem(STORE)) || emptyPlan(); if(!p.progress) p.progress={topics:{},notes:{}}; if(!p.performance) p.performance={exams:[]}; if(!p.performance.exams) p.performance.exams=[]; return p;}catch(e){return emptyPlan()} }
-function save(){ localStorage.setItem(STORE, JSON.stringify(plan)); }
+const LIB='MY_PLAN_COLLECTION_V1';
+let book,stored,creating=false;
+function persist(next){
+ const json=JSON.stringify(next);
+ try{
+   if(localStorage.getItem(LIB)!==stored)throw new Error('Another tab changed your plans. Reload this tab before editing.');
+   localStorage.setItem(LIB,json);
+ }catch(e){
+   alert(e.message.startsWith('Another tab')?e.message:'This change was not saved. Check your browser storage and download a backup.');
+   throw e
+ }
+ stored=json;book=next
+}
+function loadPlan(){
+ stored=localStorage.getItem(LIB);
+ if(stored!==null)book=JSON.parse(stored);
+ else{
+   book={format:'MyPlanCollection1',active:0,plans:[]};
+   const old=JSON.parse(localStorage.getItem(STORE)||'null');
+   if(old?.syllabus?.subjects?.length){
+     old.progress??={topics:{},notes:{}};old.performance??={exams:[]};
+     old.syllabus.title=old.syllabus.title||'My syllabus';
+     book.plans.push(old);persist(book);
+     localStorage.removeItem(STORE)
+   }
+ }
+ return book.plans[book.active]||emptyPlan()
+}
+function save(){if(book.plans.length)persist(book)}
+function uniqueName(name,plans=book.plans){
+ const base=String(name||'').trim()||'My syllabus';let candidate=base,i=2;
+ while(plans.some(p=>p.syllabus.title.trim().toLowerCase()===candidate.toLowerCase()))candidate=base+' ('+(i++)+')';
+ return candidate
+}
+function refreshList(){
+ const select=$('switchPlan');
+ select.replaceChildren(...book.plans.map((p,i)=>new Option(p.syllabus.title,String(i))));
+ select.value=String(book.active);
+ $('planBar').hidden=!book.plans.length;
+ $('managePlan').hidden=!book.plans.length;
+ $('renameTitle').value=plan.syllabus.title;$('ownerName').value=plan.learnerName||'';
+ $('backup').disabled=!book.plans.length;
+ $('resetAllBtn').disabled=!book.plans.length;
+}
+function discard(){
+ return !(creating||draft)||confirm('Leave this unfinished plan? Your saved plans will stay unchanged.')
+}
+function wirePlans(){
+ refreshList();
+ $('switchPlan').onchange=e=>{
+   const active=Number(e.target.value);
+   if(!discard()){refreshList();return}
+   persist({...book,active});location.reload();
+ };
+ $('newPlan').onclick=()=>{
+   creating=true;showTab('setup');renderSetupState();
+   $('uploadPane').scrollIntoView({block:'center'});$('studentName').focus({preventScroll:true})
+ };
+ $('cancelNew').onclick=()=>{if(discard())location.reload()};
+ $('renamePlan').onclick=()=>{
+   const name=$('renameTitle').value.trim();
+   if(!name||name!==uniqueName(name,book.plans.filter(x=>x!==plan)))return alert('Choose a different, non-empty plan name.');
+   plan.learnerName=$('ownerName').value.trim();plan.syllabus.title=name;save();refreshList();renderAll();$('renameMsg').textContent='Changes saved.'
+ };
+ $('backup').onclick=()=>download(book,'My-Plan-Backup.json');
+ $('restore').onchange=async e=>{
+   try{
+     const file=e.target.files[0];if(!file)return;
+     const data=JSON.parse(await file.text());
+     const additions=data.format==='MyPlanCollection1'?data.plans:[data];
+     if(!Array.isArray(additions)||!additions.length)throw Error();
+     const plans=book.plans.slice();
+     for(const p of additions){
+       if(!p.progress?.topics||!Array.isArray(p.syllabus.subjects)||!p.syllabus.subjects.length)throw Error();
+       const ids=new Set();
+       function check(x){if(typeof x.name!=='string'||typeof x.id!=='string'||!/^[a-z0-9_-]+$/i.test(x.id)||ids.has(x.id))throw Error();ids.add(x.id)}
+       p.syllabus.subjects.forEach(s=>{check(s);s.chapters.forEach(c=>{check(c);c.topics.forEach(check)})});
+       p.performance??={exams:[]};
+       p.performance.exams.forEach(x=>{if(!x.scores||typeof x.date!=='string'||typeof x.id!=='string')throw Error()});
+       p.syllabus.title=uniqueName(p.syllabus.title,plans);plans.push(p)
+     }
+     if(!discard()||!confirm('Add '+additions.length+' saved plan(s)? Matching names will get a number. Existing plans stay unchanged.'))return;
+     const index=Number.isInteger(data.active)&&data.active>=0&&data.active<additions.length?data.active:0;
+     persist({...book,plans,active:book.plans.length+index});location.reload()
+   }catch{alert('Restore did not complete. Check your backup and browser storage.')}finally{e.target.value=''}
+ };
+}
+function resetAll(){
+ if(!book.plans.length||!discard()||!confirm('Delete “'+plan.syllabus.title+'” and its ratings, notes and scores from this browser? Other plans will stay unchanged.'))return;
+ const plans=book.plans.filter((_,i)=>i!==book.active);
+ persist({...book,plans,active:Math.max(0,book.active-1)});location.reload()
+}
 function setStatus(msg){ $('status').textContent=msg; }
 async function readPdf(){
   if(draft)cancelDraft();const file=$('pdfFile').files[0];
@@ -140,11 +224,14 @@ async function readPdf(){
   reader.readAsText(file);
 }*/
 function renderAll(){ renderHeader(); renderSetupState(); renderTracker(); renderProgress(); renderPerformance(); renderReview(); renderSettings(); }
-function renderHeader(){ $('studentName').value=plan?.learnerName||''; }
+function renderHeader(){
+ const who=String(plan?.learnerName||'').trim();
+ $('welcome').textContent=who?'Hello, '+who+'!':'Choose what to learn next.';
+ if(!creating)$('studentName').value=plan?.learnerName||''; }
 function renderSetupState(){
   const has=hasSyllabus();
-  $('replacePlan').classList.toggle('hidden',!has);
-  $('uploadPane').classList.toggle('hidden',has&&!draft);
+  $('endNew').hidden=!creating;
+  $('uploadPane').classList.toggle('hidden',has&&!creating&&!draft);
   document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.classList.toggle('hidden',!has&&!['setup','settings'].includes(b.dataset.tab)));
   $('emptyMessage').classList.toggle('hidden',has);
   $('loadedMessage').classList.toggle('hidden',!has);
@@ -172,7 +259,7 @@ function showTab(tab){
   if(tab === 'tracker') renderTracker();
 
   requestAnimationFrame(() => {
-    (target || document.querySelector('main'))?.scrollIntoView({
+    if(window.scrollY>document.querySelector('header').offsetHeight) document.querySelector('main')?.scrollIntoView({
       behavior:'smooth',
       block:'start'
     });
@@ -278,7 +365,7 @@ function topicRow(t){
   }
   return row;
 }
-function deleteSubject(subjectId){ const s=findSubject(subjectId); if(!s)return; if(!confirm(`Delete ${s.name}? This removes the subject and its progress.`))return; const ids=new Set(s.chapters.map(c=>c.id)); (s.chapters||[]).forEach(c=>(c.topics||[]).forEach(t=>ids.add(t.id))); plan.syllabus.subjects=plan.syllabus.subjects.filter(x=>x.id!==subjectId); ids.forEach(id=>delete plan.progress.topics[id]); save(); renderAll(); setStatus('Subject deleted.'); }
+function deleteSubject(subjectId){if(plan.syllabus.subjects.length===1)return alert('Keep at least one subject. To delete this plan, use Settings.'); const s=findSubject(subjectId); if(!s)return; if(!confirm(`Delete ${s.name}? This removes the subject and its progress.`))return; const ids=new Set(s.chapters.map(c=>c.id)); (s.chapters||[]).forEach(c=>(c.topics||[]).forEach(t=>ids.add(t.id))); plan.syllabus.subjects=plan.syllabus.subjects.filter(x=>x.id!==subjectId); ids.forEach(id=>delete plan.progress.topics[id]); save(); renderAll(); setStatus('Subject deleted.'); }
 
 
 
@@ -352,7 +439,7 @@ function saveExamModal(){
   save(); closeExamModal(); renderPerformance(); showTab('performance'); setStatus('Examination saved.');
 }
 function deleteExam(id){ const ex=exams().find(x=>x.id===id); if(!ex)return; if(!confirm(`Delete ${ex.name}?`))return; plan.performance.exams=exams().filter(x=>x.id!==id); save(); renderPerformance(); }
-function resetPerformance(){ if(!confirm('Reset all examination records? Syllabus and topic progress will remain.'))return; plan.performance={exams:[]}; save(); renderPerformance(); setStatus('Performance history reset.'); }
+function resetPerformance(){ if(!confirm('Reset test scores for the current plan? Syllabus and topic progress will remain.'))return; plan.performance={exams:[]}; save(); renderPerformance(); setStatus('Performance history reset.'); }
 function exportPerformance(){ download({learnerName:plan.learnerName||'', syllabusTitle:plan.syllabus?.title||'', exams:exams()}, 'my-plan-performance.json'); }
 
 function renderSettings(){
@@ -363,7 +450,7 @@ function buildStatusModal(){
   if($('statusModal')) return;
   const div=document.createElement('div');
   div.id='statusModal'; div.className='modal-backdrop hidden';
-  div.innerHTML=`<div class="modal gentle-modal"><div class="modal-head gentle"><h2 id="statusModalTitle" style="margin:0">How prepared are you?</h2><p id="statusModalSub" style="margin:6px 0 0;opacity:.8"></p></div><div class="modal-body"><div class="state-grid"><button class="state" data-state="Well Prepared"><span class="status-dot state-well"></span><b>Well Prepared</b><small>I can explain it and answer without help.</small></button><button class="state" data-state="Prepared"><span class="status-dot state-prepared"></span><b>Prepared</b><small>I understand it and need more practice.</small></button><button class="state" data-state="Preparing"><span class="status-dot state-preparing"></span><b>Preparing</b><small>I am working on it.</small></button><button class="state" data-state="Yet to Prepare"><span class="status-dot state-not"></span><b>Yet to Prepare</b><small>I need to start or relearn this.</small></button><button class="state" data-state="Not Assessed">Not Assessed · I have yet to check.</button></div><label class="note-label"><b>Optional note</b><textarea class="input" id="statusNote" rows="3" placeholder="How do I know? What will I try next?"></textarea></label></div><div class="modal-foot"><button class="btn primary" id="applyState">Save</button><button class="btn ghost" id="statusCancel">Cancel</button></div></div>`;
+  div.innerHTML=`<div class="modal gentle-modal"><div class="modal-head gentle"><h2 id="statusModalTitle" style="margin:0">How prepared are you?</h2><p id="statusModalSub" style="margin:6px 0 0;opacity:.8"></p></div><div class="modal-body"><div class="state-grid"><button class="state" data-state="Well Prepared"><span class="status-dot state-well"></span><b>Well Prepared</b><small>I can explain it and answer without help.</small></button><button class="state" data-state="Prepared"><span class="status-dot state-prepared"></span><b>Prepared</b><small>I understand it and need more practice.</small></button><button class="state" data-state="Preparing"><span class="status-dot state-preparing"></span><b>Preparing</b><small>I am working on it.</small></button><button class="state" data-state="Yet to Prepare"><span class="status-dot state-not"></span><b>Yet to Prepare</b><small>I need to start or relearn this.</small></button><button class="state" data-state="Not Assessed">Clear my assessment</button></div><details id="reflectionNote" class="note-label"><summary>Add a reflection (optional)</summary><textarea class="input" id="statusNote" rows="3" placeholder="How do I know? What will I try next?"></textarea></details></div><div class="modal-foot"><button class="btn primary" id="applyState">Save</button><button class="btn ghost" id="statusCancel">Cancel</button></div></div>`;
   document.body.appendChild(div);
   $('statusCancel').addEventListener('click',closeStatusModal);
 }
@@ -373,9 +460,12 @@ function openStatusModal(type,id){
   $('statusModalTitle').textContent= type==='chapter' ? 'Set this chapter status' : 'How prepared are you?';
   $('statusModalSub').textContent= target.name;
   $('statusNote').value = topicRecord(id).note||'';
+  $('reflectionNote').open=!!$('statusNote').value;
+  $('reflectionNote').querySelector('summary').textContent=$('statusNote').value?'My reflection':'Add a reflection (optional)';
+  $('statusModal').querySelector('.modal-body').scrollTop=0;
   const choices=document.querySelectorAll('#statusModal .state');
   let pick=level(target);
-  function highlight(){choices.forEach(b=>b.classList.toggle('selected',b.dataset.state===pick));}
+  function highlight(){choices.forEach(b=>{b.classList.toggle('selected',b.dataset.state===pick);b.setAttribute('aria-pressed',String(b.dataset.state===pick))});}
   choices.forEach(b=>b.onclick=()=>{pick=b.dataset.state;highlight()});highlight();
   $('applyState').onclick=()=>{if(!pick)return alert('Choose a status');saveStatusChoice(pick==='Not Assessed'?'':pick)};
   $('statusModal').classList.remove('hidden');
@@ -399,45 +489,10 @@ function deleteModalTarget(){
   const type=$('modalType').value,id=$('modalId').value; if(!confirm(`Delete this ${type}?`))return;
   if(type==='subject') deleteSubject(id);
   if(type==='chapter'){ plan.syllabus.subjects.forEach(s=>{s.chapters=s.chapters.filter(c=>{ if(c.id===id){delete plan.progress.topics[id];c.topics.forEach(t=>delete plan.progress.topics[t.id]); return false;} return true;});}); save(); renderAll(); }
-  if(type==='topic'){ plan.syllabus.subjects.forEach(s=>s.chapters.forEach(c=>{if(draft.syllabus.source!=='Typed')c.topics=c.topics.filter(t=>t.id!==id); delete plan.progress.topics[id];})); save(); renderAll(); }
+  if(type==='topic'){ plan.syllabus.subjects.forEach(s=>s.chapters.forEach(c=>{c.topics=c.topics.filter(t=>t.id!==id); delete plan.progress.topics[id];})); save(); renderAll(); }
   closeModal();
 }
-function resetProgress(){ if(!confirm('Reset all progress? Syllabus will remain.'))return; plan.progress={topics:{},notes:{}}; save(); renderAll(); }
-function resetAll(){
-  if(!confirm('Start over? This removes syllabus, progress, performance and review data from this browser.')) return;
-
-  localStorage.removeItem(STORE);$('typedPane').reset();while($('entries').children.length>1)$('entries').lastChild.remove();
-  plan = emptyPlan(); draft=null;
-  openNodes.clear();
-
-  Object.values(charts).forEach(ch => {
-    try { ch?.destroy?.(); } catch(e) {}
-  });
-  charts = {};
-
-  ['pdfFile','studentName'].forEach(id => {
-    const el = $(id);
-    if(el) el.value = '';
-  });
-
-  $('parseSubjects') && ($('parseSubjects').innerHTML = '');
-  $('parseSummary') && ($('parseSummary').textContent = '');
-  $('parseReview')?.classList.add('hidden');
-
-  $('treeRoot') && ($('treeRoot').innerHTML = '');
-  $('progressContent') && ($('progressContent').innerHTML = '');
-  $('performanceContent') && ($('performanceContent').innerHTML = '');
-  $('reviewContent') && ($('reviewContent').innerHTML = '');
-  $('overallMini') && ($('overallMini').innerHTML = '');
-
-  closeModal();
-  closeExamModal();
-  closeStatusModal();
-
-  renderAll();
-  showTab('setup');
-  setStatus('Everything has been reset. Upload a syllabus to begin again.');
-}
+function resetProgress(){ if(!confirm('Reset ratings and notes for this plan? Syllabus will remain.'))return; plan.progress={topics:{},notes:{}}; save(); renderAll(); }
 function exportSyllabus(){ if(!hasSyllabus())return alert('No syllabus loaded.'); download(plan.syllabus, 'my-plan-syllabus.json'); }
 function exportProfile(){ download(plan, 'my-plan-profile.json'); }
 function download(obj,name){ const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url); }
@@ -572,9 +627,11 @@ function splitItem(t){
 }
 
 function wire(){
+ if(location.protocol==='file:'||navigator.standalone||matchMedia('(display-mode: standalone)').matches)$('installHelp').hidden=true;
+ window.addEventListener('appinstalled',()=>{$('install').classList.add('hidden');$('installHelp').hidden=true});
  inputMethods();
  $('expandAllBtn').before(addButton('Add subject',()=>addContent()));
- $('replacePlan').onclick=()=>$('uploadPane').classList.toggle('hidden');
+
  if(location.protocol==='file:')$('offline').textContent='Install My Plan from the hosted website.';
  else if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./service-worker.js').then(()=>navigator.serviceWorker.ready).then(()=>$('offline').textContent='Ready offline. Calendar needs an internet connection.').catch(()=>$('offline').textContent='Offline setup failed. Reopen while online.');
@@ -582,18 +639,7 @@ function wire(){
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();$('install').classList.remove('hidden');$('install').onclick=async()=>{await e.prompt();$('install').classList.add('hidden')}});
 
  levels.forEach(l=>$('filterSelect').add(new Option(l,l)));
- $('backup').onclick=exportProfile;
- $('restore').onchange=async e=>{
-  try{
-   const p=JSON.parse(await e.target.files[0].text());
-   if(!p.progress?.topics||!Array.isArray(p.syllabus.subjects)||!p.syllabus.subjects.length)throw Error();
-   const ids=new Set();
-   function check(x){if(typeof x.name!=='string'||typeof x.id!=='string'||!/^[a-z0-9_-]+$/i.test(x.id)||ids.has(x.id))throw Error();ids.add(x.id)}
-   p.syllabus.subjects.forEach(s=>{check(s);s.chapters.forEach(c=>{check(c);c.topics.forEach(check)})});
-   (p.performance?.exams||[]).forEach(x=>{if(!x.scores||typeof x.date!=='string'||typeof x.id!=='string')throw Error()});
-   if(confirm('Restore this backup? It will replace your current plan and marks.')){localStorage.setItem(STORE,JSON.stringify(p));location.reload()}
-  }catch{alert('Unable to restore. Choose a My Plan backup.')}finally{e.target.value=''}
- };
+ wirePlans();
  if(hasSyllabus())showTab('progress');
 }
 function cancelDraft(){draft=null;$('parseReview').classList.add('hidden');setStatus('Your saved work is unchanged.')}
@@ -605,7 +651,9 @@ function preview(){
  function field(obj,key,parent){
   const x=document.createElement('input');x.className='input';x.value=obj[key];x.ariaLabel='Edit '+x.value;x.oninput=()=>obj[key]=x.value.trim();parent.append(x)
  }
- field(draft.syllabus,'title',box);
+ draft.syllabus.title=uniqueName(draft.syllabus.title);
+ const label=document.createElement('label');label.textContent='Plan name';box.append(label);
+ field(draft.syllabus,'title',label);
  if(jee)['Paper 1 · B.E./B.Tech.','Paper 2A · B.Arch','Paper 2B · B.Planning'].forEach((label,k)=>{
   const b=document.createElement('button');b.className='btn ghost';b.textContent=label;b.onclick=()=>ss.forEach(s=>s.tick.checked=s.group===k);box.append(b)
  });
@@ -630,11 +678,14 @@ function commitDraft(){
  if(!draft)return;
  const subjects=draft.syllabus.subjects.filter(s=>s.tick.checked).map(s=>({id:s.id,name:s.name,chapters:s.chapters.map(c=>({id:c.id,name:c.name,description:c.input.value.trim(),topics:[]}))}));
  if(!subjects.length||new Set(subjects.map(s=>s.name)).size!==subjects.length||subjects.some(s=>!s.name||!s.chapters.length||s.chapters.some(c=>!c.name)))return alert('Choose at least one subject. Give each subject a unique name and include a named chapter.');
- if(hasSyllabus()&&!confirm('Replace the current plan, notes and marks? Cancel to download a backup in Settings first.'))return;
+ if(!draft.syllabus.title||draft.syllabus.title!==uniqueName(draft.syllabus.title))return alert('Please give this plan a unique name.');
  const next={...draft,learnerName:$('studentName').value.trim(),syllabus:{...draft.syllabus,subjects},performance:{exams:[]}};
- localStorage.setItem(STORE,JSON.stringify(next));plan=next;scope="";cancelDraft();setStatus('Saved on this browser.');$('filterSelect').value='all';$('searchInput').value='';renderAll();showTab('tracker')
+ persist({...book,active:book.plans.length,plans:[...book.plans,next]});
+ plan=next;creating=false;scope="";openNodes.clear();openedTopics.clear();cancelDraft();
+ $('typedPane').reset();while($('entries').children.length>1)$('entries').lastChild.remove();
+ $('pdfFile').value='';$('pdfMode').click();refreshList();
+ setStatus('Your other plans are saved separately.');$('filterSelect').value='all';$('searchInput').value='';renderAll();showTab('tracker')
 }
-// A school PDF sometimes lists several numbered chapters under one heading.
 function coverage(s){
  const chapters=allChapters(s),total=chapters.length,counts=totals(chapters);
  const done=counts[0]+counts[1];
@@ -657,7 +708,7 @@ function decorate(node,ts,ch,subject){
  const meta=node.querySelector('.node-meta');
  meta.className='counts';
  function refresh(){
-   const seen=ch&&plan.progress.visits?.[ch.id];
+   const seen=ch&&level(ch)===levels[4]&&plan.progress.visits?.[ch.id];
    const tag=ch?'<span class="tag t'+levels.indexOf(level(ch))+'">'+safe(level(ch))+'</span>':'<span class="chapterTag">'+coverage(subject).label+'</span>'+chips(ts);
    meta.innerHTML=tag+(seen?'<span class="seen">✓ Visited</span>':'');
  }
@@ -705,7 +756,7 @@ function renderProgress(){
      return '<button class="metric t'+i+'" data-s="'+k+'" data-level="'+i+'" '+(n?'':'disabled')+'><span>'+levels[i]+'</span><strong>'+n+' / '+items.length+'</strong><span>'+label+'%</span><span class="track"><i style="width:'+percent+'%"></i></span></button>'
    }).join('')+'</div>';
  }
- box.innerHTML='<h3>'+safe(plan.syllabus.title)+'</h3>'+chapterBar()+'<p class="muted">Prepared and Well Prepared chapters count as covered. Optional topic ratings do not change these totals.</p><h3>Chapter ratings</h3><p>You’ve assessed <b>'+(ts.length-totals(ts)[4])+' of '+ts.length+'</b> chapters. Select a row to see those chapters.</p>'+chart(ts,-1)+'<h3>By subject</h3>'+ss.map((s,k)=>{
+ box.innerHTML=chapterBar()+'<p class="muted">Prepared and Well Prepared chapters count as covered. Optional topic ratings do not change these totals.</p><h3>Chapter ratings</h3><p>You’ve assessed <b>'+(ts.length-totals(ts)[4])+' of '+ts.length+'</b> chapters. Select a row to see those chapters.</p>'+chart(ts,-1)+'<h3>By subject</h3>'+ss.map((s,k)=>{
    const items=allChapters(s);
    return '<details class="fold"><summary>'+safe(s.name)+' <small>'+(items.length-totals(items)[4])+' of '+items.length+' chapters assessed</small>'+chapterBar(s)+'<span class="counts">'+chips(items)+'</span></summary>'+chart(items,k)+'</details>'
  }).join('')+'<button class="btn primary" id="browse">Browse all chapters</button>';

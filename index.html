@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>My Plan</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="stylesheet" href="css/styles.css" />
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/chart.js"></script>
 <script src="vendor/report.js"></script>
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#272b6a"></head>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#272b6a"><meta name="apple-mobile-web-app-title" content="My Plan"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head>
 <body>
   <header class="hero">
     <div class="wrap header-inner">
@@ -17,14 +17,14 @@
         <img src="logo.png" alt="ABHYAST logo" class="logo" onerror="this.style.display='none'" />
         <div>
           <h1>My Plan</h1>
-          <p>Choose what to learn next.</p>
+          <p id="welcome">Choose what to learn next.</p>
         </div>
       </div>
 
       <button class="btn ghost hidden" id="install">Install app</button><nav class="tabs" aria-label="Main navigation">
         <button class="tab active" data-tab="setup">Home</button>
         <button class="tab" data-tab="tracker">Syllabus</button>
-        <button class="tab" data-tab="progress">My Mirror</button>
+        <button class="tab" data-tab="progress">My Learning</button>
         <button class="tab" data-tab="performance">Test scores</button>
         <button class="tab" data-tab="review">Reflections</button>
         <a
@@ -41,6 +41,7 @@
   </header>
 
   <main class="wrap">
+    <div id="planBar" hidden><label for="switchPlan">My plans</label><select class="input" id="switchPlan"></select><button id="newPlan" class="btn soft small">+ New plan</button></div>
     <section class="card section" id="setupCard">
       <div id="emptyMessage">
         <h2 class="title">Start with your syllabus</h2>
@@ -49,9 +50,9 @@
 
       <div id="loadedMessage" class="hidden muted"></div>
 
-      <button class="btn ghost hidden" id="replacePlan">Choose another syllabus</button><div class="onboard" id="uploadPane" style="margin-top:24px">
+      <div id="endNew" hidden><h2>Create a separate plan</h2><p>Your saved plans will stay unchanged.</p><button class="btn ghost small" id="cancelNew">Cancel new plan</button></div><div class="onboard" id="uploadPane" style="margin-top:24px">
         <div>
-<label>Nickname (optional)<input class="input" id="studentName" placeholder="What should we call you?"></label>
+<label>Your name or nickname (optional)<input class="input" id="studentName" maxlength="60" autocomplete="given-name" placeholder="What should we call you?"></label>
 <div class="entryModes"><button id="pdfMode">Upload PDF</button><button id="typeMode">Type my syllabus</button></div>
 <div id="pdfPane">
 <details class="fold"><summary>Which PDF format works best?</summary>
@@ -75,7 +76,7 @@ Repeat this format for each subject. Each chapter gets one rating. You can add t
       <p id="parseSummary" class="muted"></p>
       <div id="parseSubjects" style="margin:18px 0"></div>
       <div class="actions">
-        <button class="btn primary" id="confirmSaveParse">Save my syllabus</button>
+        <button class="btn primary" id="confirmSaveParse">Save as new plan</button>
         <button class="btn ghost" id="cancelParse">Cancel</button>
       </div>
     </section>
@@ -108,8 +109,8 @@ Repeat this format for each subject. Each chapter gets one rating. You can add t
     </section>
 
     <section id="progressView" class="view hidden card section">
-      <h2 class="title">Learning Mirror</h2>
-      <p class="muted">Simple charts for the full syllabus and each subject.</p>
+      <h2 class="title">My Learning</h2>
+      
       <div id="progressContent" style="margin-top:18px"></div>
     </section>
 
@@ -132,7 +133,7 @@ Repeat this format for each subject. Each chapter gets one rating. You can add t
 
     <section id="settingsView" class="view hidden card section">
       <h2 class="title">Settings</h2>
-      <p id="offline"></p><h3>Keep a copy of your work</h3><p>Your plan is saved in this browser. Back it up before changing devices or clearing browser data.</p><button class="btn primary" id="backup">Download backup</button> <label style="display:block;margin:16px 0">Restore backup<br> <input id="restore" type="file" accept=".json" style="max-width:100%"></label><p class="muted" id="settingsSummary"></p>
+      <div id="managePlan" hidden><label>Your name or nickname (optional)<input class="input" maxlength="60" id="ownerName"></label><br><label>Current plan name<input class="input" id="renameTitle"></label> <button id="renamePlan" class="btn ghost small">Save changes</button> <span role="status" id="renameMsg"></span></div><p id="offline"></p><details id="installHelp" class="fold"><summary>Use My Plan on your phone</summary><div class="formatGuide"><b>iPhone or iPad</b><p>Open the website in Safari. Tap Share, then Add to Home Screen.</p><b>Android</b><p>Open the website in Chrome. Open the menu and choose Add to Home screen or Install app.</p><small>Plans stay on this device. Back up before changing browsers or devices. If the installed app opens empty, add your plans from the backup.</small></div></details><h3>Keep a copy of your work</h3><p>All plans stay in this browser. Back them up before switching devices or clearing browser data.</p><button class="btn primary" id="backup">Back up all plans</button> <label style="display:block;margin:16px 0">Add plans from backup<br> <input id="restore" type="file" accept=".json" style="max-width:100%"></label><p class="muted" id="settingsSummary"></p>
 
       <div class="actions" style="margin-top:18px">
         <button class="btn primary" id="exportPdfBtn">Export Progress PDF</button>
@@ -140,11 +141,11 @@ Repeat this format for each subject. Each chapter gets one rating. You can add t
 
       <div class="danger-zone" style="margin-top:22px">
         <h3 style="margin-top:0">Reset</h3>
-        <p class="muted">Use reset only when you want a clean start.</p>
+        <p class="muted">These actions affect only the selected plan.</p>
         <div class="actions">
           <button class="btn warn" id="resetProgressBtn">Reset progress only</button>
           <button class="btn warn" id="resetPerformanceBtn">Reset performance only</button>
-          <button class="btn warn" id="resetAllBtn">Reset everything</button>
+          <button class="btn warn" id="resetAllBtn">Delete current plan</button>
         </div>
       </div>
     </section>

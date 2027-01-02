@@ -422,3 +422,43 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
 .chapterBody .fold small{display:block;padding:0 12px 12px;color:#545e77}
 #editModal .modal{max-height:90dvh;overflow:auto}
 #editDescription{font-weight:600}
+#planBar:not([hidden]){display:flex;align-items:center;gap:12px;padding:14px 0;flex-wrap:wrap}
+#planBar label{font-weight:700;color:#272b6a}
+#switchPlan{flex:1;min-width:105px;max-width:420px;text-overflow:ellipsis;padding:10px}
+#managePlan .input{max-width:420px;margin:8px 0;display:block}
+#endNew{margin-top:16px}
+@media(max-width:520px){#planBar label{flex-basis:100%}#planBar:not([hidden]){gap:6px}}
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.hero{padding-top:env(safe-area-inset-top)}
+#welcome{max-width:24ch;overflow-wrap:anywhere;color:#272b6a}
+.brand,.brand>div,.header-inner,.tabs,.state,.state>*{min-width:0}
+#reflectionNote summary{cursor:pointer;padding:10px 0;color:#272b6a}
+.state-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.state[data-state="Not Assessed"]{display:block;grid-column:1/-1;text-align:center;padding:10px;font-size:14px;min-height:44px;color:#434968;background:#f7f9fc;outline:none;border:1px solid #dde4ee}
+.state[data-state="Not Assessed"].selected{border-color:#272b6a;background:#eef2fc}
+.modal-backdrop{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.modal-backdrop .modal{max-height:94vh;max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.modal .modal-body{min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+.modal .modal-head{max-height:25vh;overflow-y:auto;flex-shrink:0}
+.modal .modal-foot{flex-shrink:0}
+@media(max-width:850px),(pointer:coarse){
+ input,textarea,select,.input,#switchPlan{font-size:16px}
+ button.tab,a.tab,.btn,.entryModes button{min-height:44px}
+ .tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));max-width:100%}
+ .tabs .tab{white-space:normal;line-height:1.25}
+ .topic-row .status-dot{min-height:16px}
+ .modal .modal-body,.modal .modal-head,.modal .modal-foot{padding:12px}
+ #statusModalTitle{font-size:19px}
+ #statusModalSub{font-size:13px;overflow-wrap:anywhere}
+ .state-grid{gap:7px}
+ .state{padding:10px;font-size:15px;column-gap:5px}
+ .state small{font-size:13px}
+}
+@media(max-width:560px){
+ .state-grid{grid-template-columns:1fr}
+ .state small{margin:0;font-weight:450}
+ .tabs{display:flex;flex-wrap:wrap}
+ .tabs .tab{flex:1 1 21%;padding:5px 2px}
+ .tabs [data-tab=progress]{flex-basis:26%}
+ #managePlan .input{display:block}
+}
