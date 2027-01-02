@@ -508,7 +508,7 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
     <section class="card section" id="setupCard">
       <div id="emptyMessage">
         <h2 class="title">Start with your syllabus</h2>
-        <p class="muted">Upload your JEE syllabus or create your own. Review it before saving.</p>
+        <p class="muted">Upload a PDF or type your syllabus. Review it before saving.</p>
       </div>
 
       <div id="loadedMessage" class="hidden muted"></div>
@@ -519,9 +519,9 @@ body{background:linear-gradient(155deg,#fffef6,#f8fafc 40%,#f2fbfa)}
 <div class="entryModes"><button id="pdfMode">Upload PDF</button><button id="typeMode">Type my syllabus</button></div>
 <div id="pdfPane">
 <details class="fold"><summary>Which PDF format works best?</summary>
-<div class="formatGuide">Use the JEE Main syllabus PDF with selectable text. For your own PDF, use one column and put each heading on a separate line as shown below.
-<blockquote><b>Subject: Mathematics</b><br><b>Unit 1: Matrices</b><br>Types of matrices, addition and multiplication.<br><b>Unit 2: Determinants</b><br>Properties of determinants and evaluation.</blockquote>
-Repeat the Subject heading for each new subject. All text under a unit stays together as its description. Avoid scans, tables and text boxes. Check formulas in the preview.</div></details>
+<div class="formatGuide">Use a single column of selectable text. Keep the headings below and replace the words in brackets with your own content.
+<blockquote><b>Subject: [Subject name]</b><br><br><b>Chapter 1: [Chapter title]</b><br>[Chapter description]<br><br><b>Chapter 2: [Chapter title]</b><br>[Chapter description]</blockquote>
+Repeat this format for each subject. Each chapter gets one rating. You can add topics later. Avoid scans, tables and text boxes.</div></details>
 <label for="pdfFile">Syllabus PDF</label><input class="input" type="file" id="pdfFile" accept="application/pdf,.pdf">
 <button class="btn primary" id="readPdfBtn">Check syllabus</button></div>
 <form id="typedPane" hidden><label>Plan name (optional)<input id="planName" class="input" placeholder="My syllabus"></label>
@@ -656,7 +656,7 @@ Repeat the Subject heading for each new subject. All text under a unit stays tog
         <div class="grid2">
           <label>
             <b>Exam name</b>
-            <input class="input" id="examName" placeholder="e.g. JEE Mock Test 1" style="margin-top:8px" />
+            <input class="input" id="examName" placeholder="Enter test name" style="margin-top:8px" />
           </label>
           <label>
             <b>Date</b>
@@ -1617,8 +1617,8 @@ function addContent(subject,chapter){
  dialog.className='addContent';dialog.setAttribute('aria-labelledby','newHeading');
  dialog.innerHTML=`<form><h2 id="newHeading">Add ${!subject?'subject':!chapter?'chapter or section':'topics'}</h2>
  <p class="muted">${[subject,chapter].filter(Boolean).map(x=>safe(x.name)).join(' › ')}</p>
- ${subject?'':'<label>Subject name<input class="input" name="subject" required placeholder="e.g. Science"></label>'}
- ${chapter?'':'<label>Chapter or section name<input class="input" name="chapter" required placeholder="e.g. Electricity"></label>'}
+ ${subject?'':'<label>Subject name<input class="input" name="subject" required placeholder="Enter subject name"></label>'}
+ ${chapter?'':'<label>Chapter or section name<input class="input" name="chapter" required placeholder="Enter chapter or section name"></label>'}
  <label>${chapter?"Topics · one per line":"Chapter description (optional)"}<textarea class="input" name="topics" rows="4" placeholder="Type or paste here" ${chapter?'required':''}></textarea></label>
  <small>${chapter?'New topics start as Not Assessed.':'Add individual topics later if you wish.'}</small>
  <p role="alert"></p><div class="actions"><button type="button" class="btn ghost">Cancel</button><button class="btn primary" type="submit">Add to syllabus</button></div></form>`;
@@ -1671,7 +1671,7 @@ function inputMethods(){
  $('pdfMode').onclick=()=>mode(false);$('typeMode').onclick=()=>mode(true);
  function unit(){
    const row=document.createElement('fieldset');row.className='unitEntry';
-   row.innerHTML='<label>Subject<input required class="input" placeholder="Mathematics"></label><label>Chapter or section<input required class="input" placeholder="Differential equations"></label><label>Chapter description (optional)<textarea class="input" rows="4" placeholder="Type or paste the full chapter description."></textarea></label><button type="button" class="btn small ghost">Remove</button>';
+   row.innerHTML='<label>Subject<input required class="input" placeholder="Enter subject name"></label><label>Chapter or section<input required class="input" placeholder="Enter chapter or section name"></label><label>Chapter description (optional)<textarea class="input" rows="4" placeholder="Type or paste the full chapter description."></textarea></label><button type="button" class="btn small ghost">Remove</button>';
    const list=$('entries');
    row.querySelector('button').onclick=()=>{
      if([...row.querySelectorAll('input,textarea')].some(x=>x.value.trim())&&!confirm('Remove this entry?'))return;

@@ -471,8 +471,8 @@ function addContent(subject,chapter){
  dialog.className='addContent';dialog.setAttribute('aria-labelledby','newHeading');
  dialog.innerHTML=`<form><h2 id="newHeading">Add ${!subject?'subject':!chapter?'chapter or section':'topics'}</h2>
  <p class="muted">${[subject,chapter].filter(Boolean).map(x=>safe(x.name)).join(' › ')}</p>
- ${subject?'':'<label>Subject name<input class="input" name="subject" required placeholder="e.g. Science"></label>'}
- ${chapter?'':'<label>Chapter or section name<input class="input" name="chapter" required placeholder="e.g. Electricity"></label>'}
+ ${subject?'':'<label>Subject name<input class="input" name="subject" required placeholder="Enter subject name"></label>'}
+ ${chapter?'':'<label>Chapter or section name<input class="input" name="chapter" required placeholder="Enter chapter or section name"></label>'}
  <label>${chapter?"Topics · one per line":"Chapter description (optional)"}<textarea class="input" name="topics" rows="4" placeholder="Type or paste here" ${chapter?'required':''}></textarea></label>
  <small>${chapter?'New topics start as Not Assessed.':'Add individual topics later if you wish.'}</small>
  <p role="alert"></p><div class="actions"><button type="button" class="btn ghost">Cancel</button><button class="btn primary" type="submit">Add to syllabus</button></div></form>`;
@@ -525,7 +525,7 @@ function inputMethods(){
  $('pdfMode').onclick=()=>mode(false);$('typeMode').onclick=()=>mode(true);
  function unit(){
    const row=document.createElement('fieldset');row.className='unitEntry';
-   row.innerHTML='<label>Subject<input required class="input" placeholder="Mathematics"></label><label>Chapter or section<input required class="input" placeholder="Differential equations"></label><label>Chapter description (optional)<textarea class="input" rows="4" placeholder="Type or paste the full chapter description."></textarea></label><button type="button" class="btn small ghost">Remove</button>';
+   row.innerHTML='<label>Subject<input required class="input" placeholder="Enter subject name"></label><label>Chapter or section<input required class="input" placeholder="Enter chapter or section name"></label><label>Chapter description (optional)<textarea class="input" rows="4" placeholder="Type or paste the full chapter description."></textarea></label><button type="button" class="btn small ghost">Remove</button>';
    const list=$('entries');
    row.querySelector('button').onclick=()=>{
      if([...row.querySelectorAll('input,textarea')].some(x=>x.value.trim())&&!confirm('Remove this entry?'))return;
